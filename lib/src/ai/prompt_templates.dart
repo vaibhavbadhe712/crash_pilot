@@ -1,5 +1,6 @@
 import '../ast/ast_context.dart';
 import '../models/crash_report.dart';
+import '../verifier/domain_logic_guard.dart';
 
 /// Structured prompt templates for synthesizing surgical Dart/Flutter hot-patches.
 class PromptTemplates {
@@ -26,6 +27,20 @@ STRICT RULES:
     required CrashReport crash,
     required AstContext astContext,
   }) {
+    final isDomainLogic = DomainLogicGuard.isPureDomainLogic(
+      crash: crash,
+      astContext: astContext,
+    );
+    final domainGuardNote = isDomainLogic
+        ? '''
+
+⚠️ PURE DOMAIN / CALCULATION LOGIC DETECTED:
+- NEVER use silent dummy fallbacks like `?? 0`, `?? 0.0`, or `return 0;` that hide a crash behind a wrong number.
+- Fix the true root cause or validate inputs with a typed `ArgumentError` / `StateError`.
+- Your regression test MUST assert the exact expected domain return value (using `equals` / `closeTo`) or expected error (`throwsArgumentError`), NOT just `returnsNormally`.
+'''
+        : '';
+
     final relatedSection = astContext.relatedFiles.isEmpty
         ? ''
         : '''
@@ -57,7 +72,7 @@ TARGET ENCLOSING METHOD SOURCE:
 ```dart
 ${astContext.methodSource}
 ```
-$relatedSection
+$relatedSection$domainGuardNote
 STACK TRACE:
 ```
 ${crash.rawStackTrace.split('\n').take(12).join('\n')}

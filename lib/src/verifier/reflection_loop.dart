@@ -2,6 +2,7 @@ import '../ai/ai_provider.dart';
 import '../ast/ast_context.dart';
 import '../models/crash_report.dart';
 import '../models/patch_result.dart';
+import 'domain_logic_guard.dart';
 import 'patch_applier.dart';
 import 'sandbox_verifier.dart';
 import 'verification_result.dart';
@@ -52,6 +53,37 @@ class ReflectionLoop {
     VerificationResult? lastVerification;
 
     while (turn <= maxRetries + 1) {
+      // Pre-sandbox guard against silent dummy fallbacks in pure domain/calculation logic
+      final guardRejection = DomainLogicGuard.validatePatchAndTest(
+        crash: crash,
+        astContext: astContext,
+        patch: currentPatch,
+      );
+      if (guardRejection != null) {
+        _log('🛡️ [Turn $turn] $guardRejection');
+        final guardResult = VerificationResult(
+          success: false,
+          analyzePassed: false,
+          testPassed: false,
+          combinedLogs: guardRejection,
+        );
+        lastVerification = guardResult;
+        if (turn > maxRetries) {
+          _log('🛑 Max retries ($maxRetries) reached. Rejecting silent-fallback patch.');
+          break;
+        }
+        turn++;
+        _log('🔄 [Reflection Loop] Requesting AI to refine patch without silent fallback...');
+        currentPatch = await aiProvider.refinePatch(
+          crash: crash,
+          astContext: astContext,
+          previousPatch: currentPatch,
+          failureLogs: guardRejection,
+          attemptNumber: turn,
+        );
+        continue;
+      }
+
       _log('🛠️ [Turn $turn] Applying candidate patch to disk...');
       final applied = applier.apply(currentPatch);
       if (!applied) {
