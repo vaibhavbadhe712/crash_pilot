@@ -7,6 +7,22 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ---
 
+## [1.1.0] - 2026-12-02
+
+### Added
+- **Full-Repo Call-Chain Context Engine (`RepoContextEngine`)**: Walks all user-code stack frames and local Dart `import` directives (UI -> BLoC/Cubit -> Repository -> Model) to give AI complete architectural context.
+- **Backend vs Frontend Smart Triage (`IssueClassifier`)**: Automatically detects backend API/payload contract violations (HTTP 5xx, malformed JSON, `fromJson` null/type mismatches) and opens a labeled `[Backend Bug]` GitHub Issue for the backend team.
+- **Zero-Token Crash De-duplication Guard**: Computes a deterministic crash fingerprint and checks open GitHub PRs and Issues before calling AI, skipping duplicates with zero token spend.
+- **24-Hour Daily Rate-Limit Guard (`max_prs_per_day`)**: Caps automated PRs per 24 hours (default: `3`) to prevent release spam and runaway AI API costs during crash spikes.
+- **Configurable Backend Policy (`pr_on_backend_issue`)**: Option to skip client-side PRs and only open a Backend GitHub Issue when backend payload bugs occur.
+- **Team Notifications (`NotificationDispatcher`)**: Instant rich alert cards for **Slack**, **Discord**, and **Microsoft Teams** webhooks.
+
+### Fixed
+- **Clean Git Staging**: Commits only the patched culprit file and generated regression test file instead of `git add .`, keeping PRs free of `pubspec.lock` noise.
+- **Scoped De-duplication**: Scoped backend issue de-duplication to matching culprit file or exact fingerprint so distinct models never block each other.
+
+---
+
 ## [1.0.9] - 2026-11-24
 
 ### Fixed
