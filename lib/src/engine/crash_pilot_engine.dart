@@ -2,12 +2,15 @@ import '../ai/ai_provider.dart';
 import '../ai/ai_provider_factory.dart';
 import '../ast/ast_context.dart';
 import '../ast/dart_ast_analyzer.dart';
+import '../ast/repo_context_engine.dart';
 import '../dispatcher/dispatch_result.dart';
 import '../dispatcher/github_dispatcher.dart';
 import '../dispatcher/shorebird_dispatcher.dart';
 import '../models/config.dart';
 import '../models/crash_report.dart';
+import '../models/issue_triage.dart';
 import '../models/patch_result.dart';
+import '../triage/issue_classifier.dart';
 import '../verifier/patch_applier.dart';
 import '../verifier/reflection_loop.dart';
 import '../verifier/sandbox_verifier.dart';
@@ -18,6 +21,7 @@ class CrashPilotResult {
   final bool success;
   final CrashReport crash;
   final AstContext astContext;
+  final TriageClassification? triage;
   final PatchResult? patch;
   final VerificationResult? verification;
   final DispatchResult? githubDispatch;
@@ -29,6 +33,7 @@ class CrashPilotResult {
     required this.success,
     required this.crash,
     required this.astContext,
+    this.triage,
     this.patch,
     this.verification,
     this.githubDispatch,
@@ -41,6 +46,7 @@ class CrashPilotResult {
         'success': success,
         'crash': crash.toMap(),
         'astContext': astContext.toMap(),
+        'triage': triage?.toMap(),
         'patch': patch?.toMap(),
         'verification': verification?.toMap(),
         'githubDispatch': githubDispatch?.toMap(),
@@ -88,16 +94,33 @@ class CrashPilotEngine {
 
     log('🚨 [Crash Ingestion] Processing: ${crash.exceptionType} at ${crash.culpritFile}:${crash.lineNumber}');
 
-    // Step 1: AST Code Intelligence
+    // Step 1: AST Code Intelligence + Full-Repo Call-Chain Context
     log('🔍 [AST Intelligence] Extracting Abstract Syntax Tree context...');
-    final astContext = DartAstAnalyzer.analyzeFile(
+    final rootPath = workspaceRoot.isNotEmpty ? workspaceRoot : null;
+    final primaryAst = DartAstAnalyzer.analyzeFile(
       filePath: crash.culpritFile,
       line: crash.lineNumber,
       column: crash.columnNumber,
-      workspaceRoot: workspaceRoot.isNotEmpty ? workspaceRoot : null,
+      workspaceRoot: rootPath,
+    );
+
+    final astContext = RepoContextEngine.buildContext(
+      crash: crash,
+      primaryAst: primaryAst,
+      workspaceRoot: rootPath,
     );
 
     log('📌 [AST Match] Enclosing Class: ${astContext.enclosingClass ?? "None"}, Method: ${astContext.enclosingMethod ?? "None"}');
+    if (astContext.relatedFiles.isNotEmpty) {
+      log('🌐 [Repo Context] Mapped ${astContext.relatedFiles.length} related call-chain/dependency files: ${astContext.relatedFiles.map((f) => f.filePath).join(', ')}');
+    }
+
+    // Step 1b: Backend vs Frontend Smart Triage
+    final heuristicTriage = IssueClassifier.classify(
+      crash: crash,
+      astContext: astContext,
+    );
+    log('🧠 [Smart Triage] Preliminary origin: ${heuristicTriage.origin.name.toUpperCase()} (${(heuristicTriage.confidence * 100).round()}%)');
 
     // Step 2: Verification Reflection Loop
     final loop = ReflectionLoop(
@@ -110,27 +133,50 @@ class CrashPilotEngine {
 
     final loopResult = await loop.run(crash: crash, astContext: astContext);
 
+    final finalTriage = IssueClassifier.mergeWithAi(
+      heuristic: heuristicTriage,
+      aiOrigin: IssueOrigin.fromString(loopResult.finalPatch.issueOrigin),
+      aiBackendDetails: loopResult.finalPatch.backendIssueDetails,
+    );
+
+    if (finalTriage.isBackendIssue) {
+      log('🚨 [Backend Issue Confirmed] ${finalTriage.reason}');
+    }
+
     if (!loopResult.success) {
       log('❌ Self-healing could not produce a verified patch within retry limits.');
+      DispatchResult? backendIssueDispatch;
+      if (finalTriage.isBackendIssue) {
+        log('🎫 [GitHub Issue] Creating backend bug ticket despite client patch failure...');
+        backendIssueDispatch = await _githubDispatcher.createBackendIssue(
+          crash: crash,
+          astContext: astContext,
+          triage: finalTriage,
+          workspaceRoot: rootPath,
+        );
+      }
       return CrashPilotResult(
         success: false,
         crash: crash,
         astContext: astContext,
+        triage: finalTriage,
         patch: loopResult.finalPatch,
         verification: loopResult.verificationResult,
+        githubDispatch: backendIssueDispatch,
         summary: 'Verification failed: Patch rolled back safely.',
         logs: logs,
       );
     }
 
-    // Step 3: Dispatch to GitHub
+    // Step 3: Dispatch to GitHub (PR + Backend Issue if applicable)
     log('📬 [GitHub Dispatch] Creating diagnostic Pull Request...');
     final ghResult = await _githubDispatcher.dispatch(
       crash: crash,
       astContext: astContext,
       patch: loopResult.finalPatch,
       verification: loopResult.verificationResult,
-      workspaceRoot: workspaceRoot.isNotEmpty ? workspaceRoot : null,
+      triage: finalTriage,
+      workspaceRoot: rootPath,
     );
 
     // Step 4: Dispatch to Shorebird (if enabled)
@@ -149,6 +195,7 @@ class CrashPilotEngine {
       success: true,
       crash: crash,
       astContext: astContext,
+      triage: finalTriage,
       patch: loopResult.finalPatch,
       verification: loopResult.verificationResult,
       githubDispatch: ghResult,

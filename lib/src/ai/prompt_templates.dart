@@ -17,7 +17,8 @@ STRICT RULES:
 - RULE 4: PRESERVE BEHAVIOR. Never alter unrelated business logic or public method signatures.
 - RULE 5: NEVER MODIFY IMPORTS. Never remove, comment out, or change framework imports like `package:flutter/material.dart`.
 - RULE 6: PRIVATE SYMBOL RULE. In Dart, classes or methods starting with `_` (e.g. `_ChatScreenState`) are private and cannot be referenced in test files. In the test, only test public Widgets using `testWidgets` and `pumpWidget`, or test public models.
-- RULE 7: JSON OUTPUT ONLY. Respond with a single valid JSON object and NO surrounding Markdown or code fences.
+- RULE 7: BACKEND VS FRONTEND TRIAGE. Inspect the full call chain (UI -> BLoC -> Repository -> Model). If the crash is caused by a backend API / JSON payload contract violation (e.g., unexpected null/missing JSON key in `fromJson`, HTTP 500/5xx, malformed JSON), do NOT rewrite unrelated client logic — apply ONLY a minimal safe defensive fallback (`?? ''`, `?? 0`, safe cast) and set `"issue_origin": "backend"` with `"backend_issue_details"`. Otherwise set `"issue_origin": "frontend"`.
+- RULE 8: JSON OUTPUT ONLY. Respond with a single valid JSON object and NO surrounding Markdown or code fences.
 ''';
 
   /// Generates the initial user prompt for a crash.
@@ -25,6 +26,18 @@ STRICT RULES:
     required CrashReport crash,
     required AstContext astContext,
   }) {
+    final relatedSection = astContext.relatedFiles.isEmpty
+        ? ''
+        : '''
+
+FULL-REPO CALL-CHAIN & DEPENDENCY CONTEXT:
+${astContext.relatedFiles.map((f) => '''
+--- ${f.filePath} (${f.relation}${f.member != null ? ', member: ${f.member}' : ''}${f.lineNumber != null ? ', line: ${f.lineNumber}' : ''}) ---
+```dart
+${f.snippet}
+```''').join('\n')}
+''';
+
     return '''
 CRASH DETAILS:
 - Exception Type: ${crash.exceptionType}
@@ -44,7 +57,7 @@ TARGET ENCLOSING METHOD SOURCE:
 ```dart
 ${astContext.methodSource}
 ```
-
+$relatedSection
 STACK TRACE:
 ```
 ${crash.rawStackTrace.split('\n').take(12).join('\n')}
@@ -53,6 +66,8 @@ ${crash.rawStackTrace.split('\n').take(12).join('\n')}
 OUTPUT FORMAT:
 Respond with ONLY a raw JSON object with this exact structure:
 {
+  "issue_origin": "frontend or backend",
+  "backend_issue_details": "If backend, describe the suspected API endpoint/JSON field mismatch; otherwise null",
   "explanation": "Clear explanation of the root cause and how the surgical fix resolves it",
   "culprit_file": "${crash.culpritFile}",
   "original_snippet": "The EXACT contiguous string in the file to be replaced (must match whitespace exactly)",

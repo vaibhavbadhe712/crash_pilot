@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../ast/ast_context.dart';
 import '../models/config.dart';
 import '../models/crash_report.dart';
+import '../models/issue_triage.dart';
 import '../models/patch_result.dart';
 import '../verifier/verification_result.dart';
 import 'dispatch_result.dart';
@@ -24,7 +25,20 @@ class GithubDispatcher {
     required AstContext astContext,
     required PatchResult patch,
     required VerificationResult verification,
+    TriageClassification? triage,
   }) {
+    final triageSection = triage == null
+        ? ''
+        : '''
+- **Issue Origin:** `${triage.origin.name.toUpperCase()}` (Confidence: ${(triage.confidence * 100).round()}%)
+${triage.suspectedEndpointOrField != null ? '- **Suspected API / Field:** `${triage.suspectedEndpointOrField}`\n' : ''}''';
+
+    final callChainSection = astContext.relatedFiles.isEmpty
+        ? ''
+        : '''
+- **Call-Chain Context Analyzed:** ${astContext.relatedFiles.map((f) => '`${f.filePath}`').join(' ➔ ')}
+''';
+
     return '''
 ## 🚀 CrashPilot Autonomous Self-Heal Report
 
@@ -39,7 +53,7 @@ class GithubDispatcher {
 - **Culprit Location:** `${crash.culpritFile}:${crash.lineNumber}:${crash.columnNumber}`
 - **Enclosing Member:** `${crash.culpritMember}`
 - **Release Version:** `${crash.releaseVersion ?? 'production'}`
-
+$triageSection$callChainSection
 ---
 
 ### 🔍 2. Root Cause Analysis
@@ -81,12 +95,56 @@ ${verification.combinedLogs.split('\n').take(12).join('\n')}
 ''';
   }
 
+  /// Formats a diagnostic GitHub Issue body for backend API/payload bugs.
+  static String formatBackendIssueBody({
+    required CrashReport crash,
+    required AstContext astContext,
+    required TriageClassification triage,
+    String? defensivePrUrl,
+  }) {
+    final callChain = [
+      '`${crash.culpritFile}:${crash.lineNumber}`',
+      ...astContext.relatedFiles.map((f) => '`${f.filePath}` (${f.relation})'),
+    ].join('\n- ');
+
+    return '''
+## 🚨 [Backend API / Payload Issue] Detected by CrashPilot
+
+> **Triage Origin:** `BACKEND` (Confidence: **${(triage.confidence * 100).round()}%**)  
+> **Crash ID:** `${crash.id}` | **Source:** `${crash.source.toUpperCase()}`
+
+---
+
+### 🔍 Root Cause Summary
+${triage.reason}
+
+- **Exception:** `${crash.exceptionType}`
+- **Message:** `${crash.exceptionMessage}`
+${triage.suspectedEndpointOrField != null ? '- **Suspected Endpoint / Payload Field:** `${triage.suspectedEndpointOrField}`\n' : ''}- **Signals:** ${triage.signals.map((s) => '`$s`').join(', ')}
+
+---
+
+### 🌐 Flutter Call-Chain Trace
+- $callChain
+
+---
+
+### 🛡️ Client-Side Mitigation
+${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Flutter client to stop user crashes: $defensivePrUrl' : 'CrashPilot flagged this as a backend contract issue and avoided invasive client-side business logic rewrites.'}
+
+---
+*Generated automatically by [CrashPilot](https://github.com/vaibhavbadhe712/crash_pilot) — Autonomous Smart Triage.*
+''';
+  }
+
   /// Creates a GitHub Pull Request or writes a local diagnostic report.
+  /// If [triage] indicates a backend issue, also creates a GitHub Issue for the backend team.
   Future<DispatchResult> dispatch({
     required CrashReport crash,
     required AstContext astContext,
     required PatchResult patch,
     required VerificationResult verification,
+    TriageClassification? triage,
     String? workspaceRoot,
   }) async {
     final body = formatPrBody(
@@ -94,15 +152,18 @@ ${verification.combinedLogs.split('\n').take(12).join('\n')}
       astContext: astContext,
       patch: patch,
       verification: verification,
+      triage: triage,
     );
 
-    final title =
-        'fix(auto): resolve ${crash.exceptionType} in ${p.basename(crash.culpritFile)}';
+    final title = triage?.isBackendIssue == true
+        ? 'fix(defensive): guard ${crash.exceptionType} from backend payload in ${p.basename(crash.culpritFile)}'
+        : 'fix(auto): resolve ${crash.exceptionType} in ${p.basename(crash.culpritFile)}';
 
     final token = config.githubToken;
     final repo = config.githubRepo;
     final root = workspaceRoot ?? Directory.current.path;
 
+    DispatchResult? prResult;
     if (token != null && token.isNotEmpty && repo != null && repo.contains('/')) {
       final headBranch = 'crashpilot/fix-${crash.id}';
 
@@ -116,7 +177,7 @@ ${verification.combinedLogs.split('\n').take(12).join('\n')}
       );
 
       // 2. Call GitHub API to create Pull Request
-      final prResult = await _createGitHubPr(
+      prResult = await _createGitHubPr(
         repo: repo,
         token: token,
         title: title,
@@ -124,9 +185,33 @@ ${verification.combinedLogs.split('\n').take(12).join('\n')}
         headBranch: headBranch,
         baseBranch: config.targetBranch,
       );
-      if (prResult != null) {
-        return prResult;
-      }
+    }
+
+    // 3. If Backend Issue detected, open a GitHub Issue for the backend team
+    DispatchResult? issueResult;
+    if (triage != null && triage.isBackendIssue) {
+      issueResult = await createBackendIssue(
+        crash: crash,
+        astContext: astContext,
+        triage: triage,
+        defensivePrUrl: prResult?.prUrl,
+        workspaceRoot: root,
+      );
+    }
+
+    if (prResult != null) {
+      return DispatchResult(
+        prCreated: prResult.prCreated,
+        prUrl: prResult.prUrl,
+        prNumber: prResult.prNumber,
+        issueCreated: issueResult?.issueCreated ?? false,
+        issueUrl: issueResult?.issueUrl,
+        issueNumber: issueResult?.issueNumber,
+        logs: [
+          ...prResult.logs,
+          if (issueResult != null) ...issueResult.logs,
+        ],
+      );
     }
 
     // Local report fallback
@@ -136,9 +221,80 @@ ${verification.combinedLogs.split('\n').take(12).join('\n')}
     return DispatchResult(
       prCreated: false,
       prUrl: reportFile.path,
+      issueCreated: issueResult?.issueCreated ?? false,
+      issueUrl: issueResult?.issueUrl,
+      issueNumber: issueResult?.issueNumber,
       logs: [
-        'GitHub credentials or PR creation not completed. Diagnostic report written to: ${reportFile.path}'
+        'GitHub credentials or PR creation not completed. Diagnostic report written to: ${reportFile.path}',
+        if (issueResult != null) ...issueResult.logs,
       ],
+    );
+  }
+
+  /// Creates a GitHub Issue for a backend API / payload bug (or writes a local issue report).
+  Future<DispatchResult> createBackendIssue({
+    required CrashReport crash,
+    required AstContext astContext,
+    required TriageClassification triage,
+    String? defensivePrUrl,
+    String? workspaceRoot,
+  }) async {
+    final issueBody = formatBackendIssueBody(
+      crash: crash,
+      astContext: astContext,
+      triage: triage,
+      defensivePrUrl: defensivePrUrl,
+    );
+    final issueTitle =
+        '[Backend Bug] ${crash.exceptionType} triggered by ${triage.suspectedEndpointOrField ?? p.basename(crash.culpritFile)}';
+
+    final token = config.githubToken;
+    final repo = config.githubRepo;
+    final root = workspaceRoot ?? Directory.current.path;
+
+    if (token != null && token.isNotEmpty && repo != null && repo.contains('/')) {
+      final url = Uri.parse('https://api.github.com/repos/$repo/issues');
+      try {
+        final response = await _client.post(
+          url,
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Accept': 'application/vnd.github.v3+json',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'title': issueTitle,
+            'body': issueBody,
+            'labels': ['backend-issue', 'crashpilot'],
+          }),
+        );
+
+        if (response.statusCode == 201) {
+          final data = jsonDecode(response.body) as Map<String, dynamic>;
+          final htmlUrl = data['html_url'] as String?;
+          final number = data['number'] as int?;
+          stdout.writeln('🎫 [GitHub Issue] Backend ticket created: $htmlUrl');
+          return DispatchResult(
+            issueCreated: true,
+            issueUrl: htmlUrl,
+            issueNumber: number,
+            logs: ['Backend GitHub Issue created: $htmlUrl'],
+          );
+        } else {
+          stdout.writeln(
+              'GitHub Issue API notice (${response.statusCode}): ${response.body}');
+        }
+      } catch (e) {
+        stdout.writeln('Error creating GitHub Issue: $e');
+      }
+    }
+
+    final issueFile = File(p.join(root, 'CRASHPILOT_BACKEND_ISSUE.md'));
+    issueFile.writeAsStringSync(issueBody);
+    return DispatchResult(
+      issueCreated: false,
+      issueUrl: issueFile.path,
+      logs: ['Backend issue report written locally to: ${issueFile.path}'],
     );
   }
 

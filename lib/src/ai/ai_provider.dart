@@ -72,6 +72,8 @@ abstract class AiProvider {
       turnNumber: turn,
       isRefinement: isRefinement,
       rawResponse: raw,
+      issueOrigin: (json['issue_origin'] as String?) ?? 'frontend',
+      backendIssueDetails: json['backend_issue_details'] as String?,
     );
   }
 }

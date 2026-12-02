@@ -12,6 +12,8 @@ class PatchResult {
   final int turnNumber;
   final String? rawResponse;
   final bool isRefinement;
+  final String issueOrigin;
+  final String? backendIssueDetails;
 
   const PatchResult({
     required this.explanation,
@@ -23,6 +25,8 @@ class PatchResult {
     this.turnNumber = 1,
     this.rawResponse,
     this.isRefinement = false,
+    this.issueOrigin = 'frontend',
+    this.backendIssueDetails,
   });
 
   Map<String, dynamic> toMap() => {
@@ -34,6 +38,8 @@ class PatchResult {
         'regressionTestPath': regressionTestPath,
         'turnNumber': turnNumber,
         'isRefinement': isRefinement,
+        'issueOrigin': issueOrigin,
+        'backendIssueDetails': backendIssueDetails,
       };
 
   factory PatchResult.fromMap(Map<String, dynamic> map) => PatchResult(
@@ -47,6 +53,8 @@ class PatchResult {
         turnNumber: map['turnNumber'] as int? ?? 1,
         rawResponse: map['rawResponse'] as String?,
         isRefinement: map['isRefinement'] as bool? ?? false,
+        issueOrigin: map['issueOrigin'] as String? ?? 'frontend',
+        backendIssueDetails: map['backendIssueDetails'] as String?,
       );
 
   @override
