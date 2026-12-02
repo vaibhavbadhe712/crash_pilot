@@ -394,7 +394,9 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
           final title = item['title'] as String? ?? '';
           if (body.contains(fpMarker) ||
               (title.startsWith('[Backend Bug]') &&
-                  title.contains(crash.exceptionType))) {
+                  title.contains(crash.exceptionType) &&
+                  (body.contains(crash.culpritFile) ||
+                      title.contains(baseFile)))) {
             return ExistingGitHubItem(
               number: item['number'] as int? ?? 0,
               htmlUrl: item['html_url'] as String? ?? '',
