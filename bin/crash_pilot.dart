@@ -228,9 +228,14 @@ Future<void> _handleHeal(ArgResults command) async {
           aiProvider: 'mock',
           dryRun: true,
           autoShorebirdPatch: false,
+          maxPrsPerDay: config.maxPrsPerDay,
+          prOnBackendIssue: config.prOnBackendIssue,
           githubToken: config.githubToken,
           githubRepo: config.githubRepo,
           targetBranch: config.targetBranch,
+          slackWebhookUrl: config.slackWebhookUrl,
+          discordWebhookUrl: config.discordWebhookUrl,
+          teamsWebhookUrl: config.teamsWebhookUrl,
         )
       : config;
 

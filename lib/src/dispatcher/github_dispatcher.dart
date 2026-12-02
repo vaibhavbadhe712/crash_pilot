@@ -11,6 +11,19 @@ import '../models/patch_result.dart';
 import '../verifier/verification_result.dart';
 import 'dispatch_result.dart';
 
+/// Represents an already-open GitHub PR or Issue matching a crash fingerprint.
+class ExistingGitHubItem {
+  final int number;
+  final String htmlUrl;
+  final bool isPr;
+
+  const ExistingGitHubItem({
+    required this.number,
+    required this.htmlUrl,
+    required this.isPr,
+  });
+}
+
 /// Dispatches verified fixes to GitHub as fully documented Pull Requests.
 class GithubDispatcher {
   final CrashPilotConfig config;
@@ -18,6 +31,21 @@ class GithubDispatcher {
 
   GithubDispatcher({required this.config, http.Client? client})
       : _client = client ?? http.Client();
+
+  /// Computes a deterministic 12-char fingerprint for a crash site (zero external deps).
+  static String computeFingerprint(CrashReport crash) {
+    final raw =
+        '${crash.culpritFile.trim()}|${crash.culpritMember.trim()}|${crash.exceptionType.trim()}';
+    var h1 = 0x811c9dc5;
+    var h2 = 0x01000193;
+    for (final byte in utf8.encode(raw)) {
+      h1 ^= byte;
+      h1 = (h1 * 0x01000193) & 0xffffffff;
+      h2 = ((h2 ^ byte) * 0x85ebca6b) & 0xffffffff;
+    }
+    return '${h1.toRadixString(16).padLeft(8, '0')}${h2.toRadixString(16).padLeft(8, '0')}'
+        .substring(0, 12);
+  }
 
   /// Formats a comprehensive diagnostic markdown report for PR description.
   static String formatPrBody({
@@ -92,6 +120,7 @@ ${verification.combinedLogs.split('\n').take(12).join('\n')}
 
 ---
 *Generated automatically by [CrashPilot](https://github.com/vaibhavbadhe712/crash_pilot) — Autonomous Hot-Patch Bot for Flutter.*
+<!-- crashpilot-fp:${computeFingerprint(crash)} -->
 ''';
   }
 
@@ -134,6 +163,7 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
 
 ---
 *Generated automatically by [CrashPilot](https://github.com/vaibhavbadhe712/crash_pilot) — Autonomous Smart Triage.*
+<!-- crashpilot-fp:${computeFingerprint(crash)} -->
 ''';
   }
 
@@ -167,12 +197,17 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
     if (token != null && token.isNotEmpty && repo != null && repo.contains('/')) {
       final headBranch = 'crashpilot/fix-${crash.id}';
 
-      // 1. Commit changes to branch and push to remote GitHub repo
+      // 1. Commit ONLY modified fix & test files to branch and push (no pubspec.lock noise)
+      final filesToStage = <String>[
+        if (patch.culpritFile.isNotEmpty) patch.culpritFile,
+        if (patch.regressionTestPath.isNotEmpty) patch.regressionTestPath,
+      ];
       await _commitAndPushBranch(
         repo: repo,
         token: token,
         branch: headBranch,
         title: title,
+        filesToStage: filesToStage,
         workspaceRoot: root,
       );
 
@@ -298,11 +333,133 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
     );
   }
 
+  /// Checks GitHub for an already-open PR or Issue matching [crash] to prevent duplicates.
+  Future<ExistingGitHubItem?> findExistingOpenDuplicate(CrashReport crash) async {
+    final token = config.githubToken;
+    final repo = config.githubRepo;
+    if (token == null || token.isEmpty || repo == null || !repo.contains('/')) {
+      return null;
+    }
+
+    final fp = computeFingerprint(crash);
+    final fpMarker = '<!-- crashpilot-fp:$fp -->';
+    final baseFile = p.basename(crash.culpritFile);
+
+    // 1. Check open Pull Requests
+    try {
+      final prRes = await _client.get(
+        Uri.parse('https://api.github.com/repos/$repo/pulls?state=open&per_page=30'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Accept': 'application/vnd.github.v3+json',
+        },
+      );
+      if (prRes.statusCode == 200) {
+        final list = jsonDecode(prRes.body) as List<dynamic>;
+        for (final item in list) {
+          if (item is! Map<String, dynamic>) continue;
+          final body = item['body'] as String? ?? '';
+          final title = item['title'] as String? ?? '';
+          final isSameFp = body.contains(fpMarker);
+          final isSameTitle = (title.startsWith('fix(auto):') ||
+                  title.startsWith('fix(defensive):')) &&
+              title.contains(crash.exceptionType) &&
+              title.contains(baseFile);
+          if (isSameFp || isSameTitle) {
+            return ExistingGitHubItem(
+              number: item['number'] as int? ?? 0,
+              htmlUrl: item['html_url'] as String? ?? '',
+              isPr: true,
+            );
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 2. Check open Backend Issues
+    try {
+      final issueRes = await _client.get(
+        Uri.parse('https://api.github.com/repos/$repo/issues?state=open&per_page=30'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Accept': 'application/vnd.github.v3+json',
+        },
+      );
+      if (issueRes.statusCode == 200) {
+        final list = jsonDecode(issueRes.body) as List<dynamic>;
+        for (final item in list) {
+          if (item is! Map<String, dynamic>) continue;
+          if (item.containsKey('pull_request')) continue;
+          final body = item['body'] as String? ?? '';
+          final title = item['title'] as String? ?? '';
+          if (body.contains(fpMarker) ||
+              (title.startsWith('[Backend Bug]') &&
+                  title.contains(crash.exceptionType))) {
+            return ExistingGitHubItem(
+              number: item['number'] as int? ?? 0,
+              htmlUrl: item['html_url'] as String? ?? '',
+              isPr: false,
+            );
+          }
+        }
+      }
+    } catch (_) {}
+
+    return null;
+  }
+
+  /// Counts how many CrashPilot PRs were created in the last [window] (default 24h)
+  /// so the engine can enforce [CrashPilotConfig.maxPrsPerDay] and prevent token waste.
+  Future<int> countRecentCrashPilotPrs({
+    Duration window = const Duration(hours: 24),
+    DateTime? now,
+  }) async {
+    final token = config.githubToken;
+    final repo = config.githubRepo;
+    if (token == null || token.isEmpty || repo == null || !repo.contains('/')) {
+      return 0;
+    }
+
+    final cutoff = (now ?? DateTime.now().toUtc()).subtract(window);
+    try {
+      final res = await _client.get(
+        Uri.parse(
+          'https://api.github.com/repos/$repo/pulls?state=all&sort=created&direction=desc&per_page=30',
+        ),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Accept': 'application/vnd.github.v3+json',
+        },
+      );
+      if (res.statusCode != 200) return 0;
+
+      final list = jsonDecode(res.body) as List<dynamic>;
+      var count = 0;
+      for (final item in list) {
+        if (item is! Map<String, dynamic>) continue;
+        final createdAt = DateTime.tryParse(item['created_at'] as String? ?? '');
+        if (createdAt == null || createdAt.isBefore(cutoff)) continue;
+
+        final headRef = (item['head'] as Map?)?['ref'] as String? ?? '';
+        final title = item['title'] as String? ?? '';
+        if (headRef.startsWith('crashpilot/') ||
+            title.startsWith('fix(auto):') ||
+            title.startsWith('fix(defensive):')) {
+          count++;
+        }
+      }
+      return count;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   Future<bool> _commitAndPushBranch({
     required String repo,
     required String token,
     required String branch,
     required String title,
+    required List<String> filesToStage,
     required String workspaceRoot,
   }) async {
     try {
@@ -314,7 +471,17 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
 
       await Process.run('git', ['checkout', '-b', branch],
           workingDirectory: workspaceRoot);
-      await Process.run('git', ['add', '.'], workingDirectory: workspaceRoot);
+
+      if (filesToStage.isNotEmpty) {
+        for (final file in filesToStage) {
+          await Process.run('git', ['add', '--', file],
+              workingDirectory: workspaceRoot);
+        }
+      } else {
+        await Process.run('git', ['add', 'lib', 'test'],
+            workingDirectory: workspaceRoot);
+      }
+
       await Process.run('git', ['commit', '-m', title, '--allow-empty'],
           workingDirectory: workspaceRoot);
 

@@ -13,6 +13,7 @@ export 'src/ast/dart_ast_analyzer.dart';
 export 'src/ast/repo_context_engine.dart';
 export 'src/dispatcher/dispatch_result.dart';
 export 'src/dispatcher/github_dispatcher.dart';
+export 'src/dispatcher/notification_dispatcher.dart';
 export 'src/dispatcher/shorebird_dispatcher.dart';
 export 'src/engine/crash_pilot_engine.dart';
 export 'src/models/config.dart';

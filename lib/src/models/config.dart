@@ -15,10 +15,15 @@ class CrashPilotConfig {
   final bool autoShorebirdPatch;
   final bool dryRun;
   final int maxRetries;
+  final int maxPrsPerDay;
+  final bool prOnBackendIssue;
   final String targetBranch;
   final String? githubToken;
   final String? githubRepo; // 'owner/repo'
   final String? shorebirdToken;
+  final String? slackWebhookUrl;
+  final String? discordWebhookUrl;
+  final String? teamsWebhookUrl;
 
   const CrashPilotConfig({
     this.aiProvider = 'gemini',
@@ -31,10 +36,15 @@ class CrashPilotConfig {
     this.autoShorebirdPatch = false,
     this.dryRun = false,
     this.maxRetries = 2,
+    this.maxPrsPerDay = 3,
+    this.prOnBackendIssue = true,
     this.targetBranch = 'main',
     this.githubToken,
     this.githubRepo,
     this.shorebirdToken,
+    this.slackWebhookUrl,
+    this.discordWebhookUrl,
+    this.teamsWebhookUrl,
   });
 
   /// Loads configuration from `crashpilot.yaml` if it exists, overlaid with environment variables.
@@ -80,6 +90,11 @@ class CrashPilotConfig {
           (env['AUTO_SHOREBIRD_PATCH'] == 'true'),
       dryRun: (yamlMap['dry_run'] as bool?) ?? (env['DRY_RUN'] == 'true'),
       maxRetries: (yamlMap['max_retries'] as int?) ?? 2,
+      maxPrsPerDay: (yamlMap['max_prs_per_day'] as int?) ??
+          int.tryParse(env['MAX_PRS_PER_DAY'] ?? '') ??
+          3,
+      prOnBackendIssue: (yamlMap['pr_on_backend_issue'] as bool?) ??
+          (env['PR_ON_BACKEND_ISSUE'] != 'false'),
       targetBranch: (yamlMap['target_branch'] as String?) ??
           env['TARGET_BRANCH'] ??
           'main',
@@ -90,6 +105,12 @@ class CrashPilotConfig {
           env['GITHUB_REPOSITORY'],
       shorebirdToken: (yamlMap['shorebird_token'] as String?) ??
           env['SHOREBIRD_TOKEN'],
+      slackWebhookUrl: (yamlMap['slack_webhook_url'] as String?) ??
+          env['SLACK_WEBHOOK_URL'],
+      discordWebhookUrl: (yamlMap['discord_webhook_url'] as String?) ??
+          env['DISCORD_WEBHOOK_URL'],
+      teamsWebhookUrl: (yamlMap['teams_webhook_url'] as String?) ??
+          env['TEAMS_WEBHOOK_URL'],
     );
   }
 
@@ -102,7 +123,7 @@ crashpilot:
   ai_provider: gemini
   
   # Models to use (optional overrides)
-  gemini_model: gemini-1.5-pro
+  gemini_model: gemini-2.0-flash
   # claude_model: claude-3-5-sonnet-20241022
   # openai_model: gpt-4o
 
@@ -110,8 +131,15 @@ crashpilot:
   # Set to true to automatically dispatch OTA patch via Shorebird CLI
   auto_shorebird_patch: false
 
-  # Max reflection/self-correction turns if test fails
+  # Cost, Rate-Limit & Smart Triage Controls
   max_retries: 2
+  max_prs_per_day: 3
+  pr_on_backend_issue: true
   target_branch: main
+
+  # Optional Team Notifications (or set SLACK_WEBHOOK_URL / DISCORD_WEBHOOK_URL / TEAMS_WEBHOOK_URL env)
+  # slack_webhook_url: https://hooks.slack.com/services/...
+  # discord_webhook_url: https://discord.com/api/webhooks/...
+  # teams_webhook_url: https://yourorg.webhook.office.com/webhookb2/...
 ''';
 }

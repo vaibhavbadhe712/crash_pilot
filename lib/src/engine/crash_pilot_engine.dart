@@ -5,6 +5,7 @@ import '../ast/dart_ast_analyzer.dart';
 import '../ast/repo_context_engine.dart';
 import '../dispatcher/dispatch_result.dart';
 import '../dispatcher/github_dispatcher.dart';
+import '../dispatcher/notification_dispatcher.dart';
 import '../dispatcher/shorebird_dispatcher.dart';
 import '../models/config.dart';
 import '../models/crash_report.dart';
@@ -26,6 +27,7 @@ class CrashPilotResult {
   final VerificationResult? verification;
   final DispatchResult? githubDispatch;
   final DispatchResult? shorebirdDispatch;
+  final String? skippedReason;
   final String summary;
   final List<String> logs;
 
@@ -38,6 +40,7 @@ class CrashPilotResult {
     this.verification,
     this.githubDispatch,
     this.shorebirdDispatch,
+    this.skippedReason,
     required this.summary,
     this.logs = const [],
   });
@@ -51,6 +54,7 @@ class CrashPilotResult {
         'verification': verification?.toMap(),
         'githubDispatch': githubDispatch?.toMap(),
         'shorebirdDispatch': shorebirdDispatch?.toMap(),
+        'skippedReason': skippedReason,
         'summary': summary,
         'logs': logs,
       };
@@ -64,6 +68,7 @@ class CrashPilotEngine {
   final SandboxVerifier _verifier;
   final PatchApplier _applier;
   final GithubDispatcher _githubDispatcher;
+  final NotificationDispatcher _notificationDispatcher;
   final ShorebirdDispatcher _shorebirdDispatcher;
   final void Function(String message)? onLog;
 
@@ -72,6 +77,8 @@ class CrashPilotEngine {
     String? workspaceRoot,
     AiProvider? customAiProvider,
     SandboxVerifier? customVerifier,
+    GithubDispatcher? customGithubDispatcher,
+    NotificationDispatcher? customNotificationDispatcher,
     this.onLog,
   })  : config = config ?? CrashPilotConfig.load(),
         workspaceRoot = workspaceRoot ?? '',
@@ -79,7 +86,10 @@ class CrashPilotEngine {
             AiProviderFactory.create(config ?? CrashPilotConfig.load()),
         _verifier = customVerifier ?? SandboxVerifier(workspaceRoot: workspaceRoot),
         _applier = PatchApplier(workspaceRoot: workspaceRoot),
-        _githubDispatcher = GithubDispatcher(config: config ?? CrashPilotConfig.load()),
+        _githubDispatcher = customGithubDispatcher ??
+            GithubDispatcher(config: config ?? CrashPilotConfig.load()),
+        _notificationDispatcher = customNotificationDispatcher ??
+            NotificationDispatcher(config: config ?? CrashPilotConfig.load()),
         _shorebirdDispatcher =
             ShorebirdDispatcher(config: config ?? CrashPilotConfig.load());
 
@@ -121,6 +131,77 @@ class CrashPilotEngine {
       astContext: astContext,
     );
     log('🧠 [Smart Triage] Preliminary origin: ${heuristicTriage.origin.name.toUpperCase()} (${(heuristicTriage.confidence * 100).round()}%)');
+
+    // Step 1c: Pre-AI De-duplication Guard (saves AI tokens on repeated crashes)
+    final existing = await _githubDispatcher.findExistingOpenDuplicate(crash);
+    if (existing != null) {
+      final kind = existing.isPr ? 'PR' : 'Issue';
+      log('⏭️ [De-duplication] Open $kind #${existing.number} already exists (${existing.htmlUrl}). Skipping AI synthesis to save tokens.');
+      return CrashPilotResult(
+        success: true,
+        crash: crash,
+        astContext: astContext,
+        triage: heuristicTriage,
+        skippedReason: 'duplicate',
+        summary: 'Skipped duplicate crash: Open $kind #${existing.number} already exists.',
+        logs: logs,
+      );
+    }
+
+    // Step 1d: Daily Rate-Limit Guard (max PRs per 24h to control releases & AI token spend)
+    if (config.maxPrsPerDay > 0) {
+      final recentPrCount = await _githubDispatcher.countRecentCrashPilotPrs();
+      if (recentPrCount >= config.maxPrsPerDay) {
+        log('🛑 [Rate Limit] Daily limit ($recentPrCount/${config.maxPrsPerDay} PRs in 24h) reached. Skipping AI synthesis to save tokens.');
+        final notifyLogs = await _notificationDispatcher.notifyAll(
+          crash: crash,
+          triage: heuristicTriage,
+          customStatusMessage:
+              'Daily rate limit ($recentPrCount/${config.maxPrsPerDay} PRs/24h) reached; crash queued without AI spend.',
+        );
+        for (final nl in notifyLogs) {
+          log(nl);
+        }
+        return CrashPilotResult(
+          success: true,
+          crash: crash,
+          astContext: astContext,
+          triage: heuristicTriage,
+          skippedReason: 'rate_limit',
+          summary: 'Skipped due to daily rate limit ($recentPrCount/${config.maxPrsPerDay} PRs/24h).',
+          logs: logs,
+        );
+      }
+    }
+
+    // Step 1e: Backend-Only Policy Guard (if pr_on_backend_issue == false, skip client PR & AI spend)
+    if (!config.prOnBackendIssue && heuristicTriage.isBackendIssue) {
+      log('🎫 [Backend Policy] pr_on_backend_issue is false. Skipping client PR & AI synthesis; opening Backend Issue directly.');
+      final issueDispatch = await _githubDispatcher.createBackendIssue(
+        crash: crash,
+        astContext: astContext,
+        triage: heuristicTriage,
+        workspaceRoot: rootPath,
+      );
+      final notifyLogs = await _notificationDispatcher.notifyAll(
+        crash: crash,
+        triage: heuristicTriage,
+        dispatchResult: issueDispatch,
+      );
+      for (final nl in notifyLogs) {
+        log(nl);
+      }
+      return CrashPilotResult(
+        success: true,
+        crash: crash,
+        astContext: astContext,
+        triage: heuristicTriage,
+        githubDispatch: issueDispatch,
+        skippedReason: 'backend_issue_only',
+        summary: 'Backend issue flagged and ticketed without modifying client code.',
+        logs: logs,
+      );
+    }
 
     // Step 2: Verification Reflection Loop
     final loop = ReflectionLoop(
@@ -179,7 +260,19 @@ class CrashPilotEngine {
       workspaceRoot: rootPath,
     );
 
-    // Step 4: Dispatch to Shorebird (if enabled)
+    // Step 4: Team Notifications (Slack / Discord / Microsoft Teams)
+    if (_notificationDispatcher.hasAnyWebhook) {
+      final notifyLogs = await _notificationDispatcher.notifyAll(
+        crash: crash,
+        triage: finalTriage,
+        dispatchResult: ghResult,
+      );
+      for (final nl in notifyLogs) {
+        log(nl);
+      }
+    }
+
+    // Step 5: Dispatch to Shorebird (if enabled)
     DispatchResult? shorebirdResult;
     if (config.autoShorebirdPatch) {
       log('⚡ [Shorebird Dispatch] Initiating OTA hot-patch deployment...');
