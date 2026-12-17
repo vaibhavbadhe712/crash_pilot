@@ -7,6 +7,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ---
 
+## [1.2.0] - 2026-12-17
+
+### Added
+- **Silent-Fallback & Behavioral Assertion Guard (`DomainLogicGuard`)**: Automatically detects pure calculation / domain logic functions and rejects lazy dummy fallbacks (`?? 0`, `return 0;`) that hide crashes behind wrong numbers. Enforces real expected-value or typed-error assertions in generated regression tests.
+- **Obfuscated Release Trace Auto-Symbolication (`TraceSymbolizer` & `--symbols`)**: Supports `--symbols <file-or-dir>` in `crashpilot heal` (and `symbols_path` in `crashpilot.yaml` / `SYMBOLS_PATH` env) to automatically run `flutter symbolize` on obfuscated Play Store / App Store release stack traces before AST analysis.
+
+---
+
 ## [1.1.0] - 2026-12-02
 
 ### Added

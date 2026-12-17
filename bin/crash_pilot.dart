@@ -14,6 +14,7 @@ void main(List<String> arguments) async {
     ..addOption('trace', abbr: 't', help: 'Path to raw stack trace text file')
     ..addOption('json', abbr: 'j', help: 'Path to Sentry or Crashlytics JSON webhook payload')
     ..addOption('source', abbr: 's', help: 'Ingestion source (sentry, crashlytics, manual)', defaultsTo: 'manual')
+    ..addOption('symbols', help: 'Path to .symbols file or directory for obfuscated release traces')
     ..addFlag('dry-run', abbr: 'd', help: 'Run using simulated mock AI without API keys', defaultsTo: false);
 
   // Flags for 'analyze-trace'
@@ -202,7 +203,13 @@ Future<void> _handleHeal(ArgResults command) async {
   final tracePath = command['trace'] as String?;
   final jsonPath = command['json'] as String?;
   final source = (command['source'] as String? ?? 'manual').toLowerCase();
+  final cliSymbols = command['symbols'] as String?;
   final isDryRun = command['dry-run'] as bool? ?? false;
+
+  final config = CrashPilotConfig.load();
+  final symbolsPath = (cliSymbols != null && cliSymbols.isNotEmpty)
+      ? cliSymbols
+      : config.symbolsPath;
 
   CrashReport crash;
 
@@ -215,6 +222,19 @@ Future<void> _handleHeal(ArgResults command) async {
     }
   } else if (tracePath != null && File(tracePath).existsSync()) {
     rawTrace = File(tracePath).readAsStringSync();
+    if (symbolsPath != null && symbolsPath.isNotEmpty) {
+      stdout.writeln('🔎 [Symbolizer] De-obfuscating trace with $symbolsPath...');
+      final sym = await TraceSymbolizer.symbolize(
+        rawTrace: rawTrace,
+        symbolsPath: symbolsPath,
+      );
+      if (sym.message != null) stdout.writeln('   ${sym.message}');
+      rawTrace = sym.trace;
+    } else if (TraceSymbolizer.isObfuscated(rawTrace)) {
+      stdout.writeln(
+        '⚠️ [Symbolizer] Trace appears obfuscated (pc 0x / abs), but no --symbols path was provided.',
+      );
+    }
     crash = StackTraceParser.parse(rawException: rawTrace, source: source);
   } else {
     stderr.writeln('Error: Provide either --trace <file> or --json <file>.');
@@ -222,7 +242,6 @@ Future<void> _handleHeal(ArgResults command) async {
     return;
   }
 
-  final config = CrashPilotConfig.load();
   final effectiveConfig = isDryRun
       ? CrashPilotConfig(
           aiProvider: 'mock',

@@ -23,6 +23,7 @@ export 'src/models/patch_result.dart';
 export 'src/parser/crashlytics_parser.dart';
 export 'src/parser/sentry_parser.dart';
 export 'src/parser/stack_trace_parser.dart';
+export 'src/parser/trace_symbolizer.dart';
 export 'src/triage/issue_classifier.dart';
 export 'src/verifier/domain_logic_guard.dart';
 export 'src/verifier/patch_applier.dart';

@@ -24,6 +24,7 @@ class CrashPilotConfig {
   final String? slackWebhookUrl;
   final String? discordWebhookUrl;
   final String? teamsWebhookUrl;
+  final String? symbolsPath;
 
   const CrashPilotConfig({
     this.aiProvider = 'gemini',
@@ -45,6 +46,7 @@ class CrashPilotConfig {
     this.slackWebhookUrl,
     this.discordWebhookUrl,
     this.teamsWebhookUrl,
+    this.symbolsPath,
   });
 
   /// Loads configuration from `crashpilot.yaml` if it exists, overlaid with environment variables.
@@ -111,6 +113,8 @@ class CrashPilotConfig {
           env['DISCORD_WEBHOOK_URL'],
       teamsWebhookUrl: (yamlMap['teams_webhook_url'] as String?) ??
           env['TEAMS_WEBHOOK_URL'],
+      symbolsPath:
+          (yamlMap['symbols_path'] as String?) ?? env['SYMBOLS_PATH'],
     );
   }
 
