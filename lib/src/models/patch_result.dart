@@ -43,7 +43,8 @@ class PatchResult {
       };
 
   factory PatchResult.fromMap(Map<String, dynamic> map) => PatchResult(
-        explanation: map['explanation'] as String? ?? 'Autonomous patch applied',
+        explanation:
+            map['explanation'] as String? ?? 'Autonomous patch applied',
         culpritFile: map['culpritFile'] as String? ?? '',
         originalSnippet: map['originalSnippet'] as String? ?? '',
         replacementSnippet: map['replacementSnippet'] as String? ?? '',

@@ -69,11 +69,13 @@ class ReflectionLoop {
         );
         lastVerification = guardResult;
         if (turn > maxRetries) {
-          _log('🛑 Max retries ($maxRetries) reached. Rejecting silent-fallback patch.');
+          _log(
+              '🛑 Max retries ($maxRetries) reached. Rejecting silent-fallback patch.');
           break;
         }
         turn++;
-        _log('🔄 [Reflection Loop] Requesting AI to refine patch without silent fallback...');
+        _log(
+            '🔄 [Reflection Loop] Requesting AI to refine patch without silent fallback...');
         currentPatch = await aiProvider.refinePatch(
           crash: crash,
           astContext: astContext,
@@ -90,7 +92,8 @@ class ReflectionLoop {
         _log('⚠️ Warning: Patch snippet did not match cleanly in file.');
       }
 
-      _log('🧪 [Turn $turn] Running sandbox static analysis & regression tests...');
+      _log(
+          '🧪 [Turn $turn] Running sandbox static analysis & regression tests...');
       final vResult = await verifier.verify(patch: currentPatch);
       lastVerification = vResult;
 
@@ -115,7 +118,8 @@ class ReflectionLoop {
       }
 
       turn++;
-      _log('🔄 [Reflection Loop] Requesting AI to refine patch based on failure logs...');
+      _log(
+          '🔄 [Reflection Loop] Requesting AI to refine patch based on failure logs...');
       applier.rollback(); // rollback before requesting new patch
       currentPatch = await aiProvider.refinePatch(
         crash: crash,

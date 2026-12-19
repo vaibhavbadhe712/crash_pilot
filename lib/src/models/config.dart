@@ -75,10 +75,10 @@ class CrashPilotConfig {
       geminiApiKey: (yamlMap['gemini_api_key'] as String?) ??
           env['GEMINI_API_KEY'] ??
           env['GOOGLE_API_KEY'],
-      anthropicApiKey: (yamlMap['anthropic_api_key'] as String?) ??
-          env['ANTHROPIC_API_KEY'],
-      openaiApiKey: (yamlMap['openai_api_key'] as String?) ??
-          env['OPENAI_API_KEY'],
+      anthropicApiKey:
+          (yamlMap['anthropic_api_key'] as String?) ?? env['ANTHROPIC_API_KEY'],
+      openaiApiKey:
+          (yamlMap['openai_api_key'] as String?) ?? env['OPENAI_API_KEY'],
       geminiModel: (yamlMap['gemini_model'] as String?) ??
           env['GEMINI_MODEL'] ??
           'gemini-1.5-pro',
@@ -103,18 +103,17 @@ class CrashPilotConfig {
       githubToken: (yamlMap['github_token'] as String?) ??
           env['GITHUB_TOKEN'] ??
           env['GH_TOKEN'],
-      githubRepo: (yamlMap['github_repo'] as String?) ??
-          env['GITHUB_REPOSITORY'],
-      shorebirdToken: (yamlMap['shorebird_token'] as String?) ??
-          env['SHOREBIRD_TOKEN'],
-      slackWebhookUrl: (yamlMap['slack_webhook_url'] as String?) ??
-          env['SLACK_WEBHOOK_URL'],
+      githubRepo:
+          (yamlMap['github_repo'] as String?) ?? env['GITHUB_REPOSITORY'],
+      shorebirdToken:
+          (yamlMap['shorebird_token'] as String?) ?? env['SHOREBIRD_TOKEN'],
+      slackWebhookUrl:
+          (yamlMap['slack_webhook_url'] as String?) ?? env['SLACK_WEBHOOK_URL'],
       discordWebhookUrl: (yamlMap['discord_webhook_url'] as String?) ??
           env['DISCORD_WEBHOOK_URL'],
-      teamsWebhookUrl: (yamlMap['teams_webhook_url'] as String?) ??
-          env['TEAMS_WEBHOOK_URL'],
-      symbolsPath:
-          (yamlMap['symbols_path'] as String?) ?? env['SYMBOLS_PATH'],
+      teamsWebhookUrl:
+          (yamlMap['teams_webhook_url'] as String?) ?? env['TEAMS_WEBHOOK_URL'],
+      symbolsPath: (yamlMap['symbols_path'] as String?) ?? env['SYMBOLS_PATH'],
     );
   }
 

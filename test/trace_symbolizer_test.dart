@@ -34,7 +34,8 @@ Null check operator used on a null value
 
     test('resolves arm64 .symbols file from a directory', () {
       final symDir = Directory(p.join(tempDir.path, 'symbols'))..createSync();
-      File(p.join(symDir.path, 'app.android-arm.symbols')).writeAsStringSync('x');
+      File(p.join(symDir.path, 'app.android-arm.symbols'))
+          .writeAsStringSync('x');
       final arm64 = File(p.join(symDir.path, 'app.android-arm64.symbols'))
         ..writeAsStringSync('y');
 
@@ -74,7 +75,8 @@ Null check operator used on a null value
       expect(capturedArgs, containsAll(['symbolize', '-d', symFile.path]));
 
       final parsed = StackTraceParser.parse(rawException: res.trace);
-      expect(parsed.culpritFile, equals('lib/feature/orders/model/order_model.dart'));
+      expect(parsed.culpritFile,
+          equals('lib/feature/orders/model/order_model.dart'));
       expect(parsed.lineNumber, equals(25));
     });
 

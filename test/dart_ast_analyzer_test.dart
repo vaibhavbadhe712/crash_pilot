@@ -37,7 +37,8 @@ class PaymentProcessor {
       expect(context.enclosingClass, equals('PaymentProcessor'));
       expect(context.enclosingMethod, equals('getLastTransaction'));
       expect(context.targetLineSource, contains('return _history.last;'));
-      expect(context.associatedTestFile, equals('test/src/payment_processor_test.dart'));
+      expect(context.associatedTestFile,
+          equals('test/src/payment_processor_test.dart'));
       expect(context.methodSource, contains('double getLastTransaction()'));
     });
 

@@ -84,7 +84,8 @@ class CrashPilotEngine {
         workspaceRoot = workspaceRoot ?? '',
         _aiProvider = customAiProvider ??
             AiProviderFactory.create(config ?? CrashPilotConfig.load()),
-        _verifier = customVerifier ?? SandboxVerifier(workspaceRoot: workspaceRoot),
+        _verifier =
+            customVerifier ?? SandboxVerifier(workspaceRoot: workspaceRoot),
         _applier = PatchApplier(workspaceRoot: workspaceRoot),
         _githubDispatcher = customGithubDispatcher ??
             GithubDispatcher(config: config ?? CrashPilotConfig.load()),
@@ -143,7 +144,8 @@ class CrashPilotEngine {
         astContext: astContext,
         triage: heuristicTriage,
         skippedReason: 'duplicate',
-        summary: 'Skipped duplicate crash: Open $kind #${existing.number} already exists.',
+        summary:
+            'Skipped duplicate crash: Open $kind #${existing.number} already exists.',
         logs: logs,
       );
     }
@@ -168,7 +170,8 @@ class CrashPilotEngine {
           astContext: astContext,
           triage: heuristicTriage,
           skippedReason: 'rate_limit',
-          summary: 'Skipped due to daily rate limit ($recentPrCount/${config.maxPrsPerDay} PRs/24h).',
+          summary:
+              'Skipped due to daily rate limit ($recentPrCount/${config.maxPrsPerDay} PRs/24h).',
           logs: logs,
         );
       }
@@ -198,7 +201,8 @@ class CrashPilotEngine {
         triage: heuristicTriage,
         githubDispatch: issueDispatch,
         skippedReason: 'backend_issue_only',
-        summary: 'Backend issue flagged and ticketed without modifying client code.',
+        summary:
+            'Backend issue flagged and ticketed without modifying client code.',
         logs: logs,
       );
     }
@@ -293,7 +297,8 @@ class CrashPilotEngine {
       verification: loopResult.verificationResult,
       githubDispatch: ghResult,
       shorebirdDispatch: shorebirdResult,
-      summary: 'Crash ${crash.id} autonomously healed and verified in ${loopResult.totalTurns} turns.',
+      summary:
+          'Crash ${crash.id} autonomously healed and verified in ${loopResult.totalTurns} turns.',
       logs: logs,
     );
   }

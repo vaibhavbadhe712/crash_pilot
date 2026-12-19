@@ -124,7 +124,8 @@ class UserModel {
       if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
     });
 
-    test('skips AI synthesis when an open duplicate PR already exists', () async {
+    test('skips AI synthesis when an open duplicate PR already exists',
+        () async {
       final crash = CrashReport(
         id: 'cp_dup_1',
         exceptionType: 'Null check operator used on a null value',
@@ -166,7 +167,8 @@ class UserModel {
         config: cfg,
         workspaceRoot: tempDir.path,
         customAiProvider: trackingAi,
-        customGithubDispatcher: GithubDispatcher(config: cfg, client: mockClient),
+        customGithubDispatcher:
+            GithubDispatcher(config: cfg, client: mockClient),
       );
 
       final result = await engine.heal(crash);
@@ -175,7 +177,8 @@ class UserModel {
       expect(trackingAi.calls, equals(0));
     });
 
-    test('skips AI synthesis when 24h daily PR rate limit is reached', () async {
+    test('skips AI synthesis when 24h daily PR rate limit is reached',
+        () async {
       final now = DateTime.now().toUtc();
       final mockClient = MockClient((req) async {
         if (req.url.path.endsWith('/pulls') &&
@@ -184,13 +187,15 @@ class UserModel {
             jsonEncode([
               {
                 'number': 1,
-                'created_at': now.subtract(const Duration(hours: 1)).toIso8601String(),
+                'created_at':
+                    now.subtract(const Duration(hours: 1)).toIso8601String(),
                 'head': {'ref': 'crashpilot/fix-1'},
                 'title': 'fix(auto): 1',
               },
               {
                 'number': 2,
-                'created_at': now.subtract(const Duration(hours: 2)).toIso8601String(),
+                'created_at':
+                    now.subtract(const Duration(hours: 2)).toIso8601String(),
                 'head': {'ref': 'crashpilot/fix-2'},
                 'title': 'fix(auto): 2',
               },
@@ -211,7 +216,8 @@ class UserModel {
         config: cfg,
         workspaceRoot: tempDir.path,
         customAiProvider: trackingAi,
-        customGithubDispatcher: GithubDispatcher(config: cfg, client: mockClient),
+        customGithubDispatcher:
+            GithubDispatcher(config: cfg, client: mockClient),
       );
 
       final crash = CrashReport(

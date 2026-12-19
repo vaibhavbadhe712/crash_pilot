@@ -42,7 +42,8 @@ class StackFrame {
       );
 
   @override
-  String toString() => '#$frameNumber $member ($filePath:$lineNumber:$columnNumber)';
+  String toString() =>
+      '#$frameNumber $member ($filePath:$lineNumber:$columnNumber)';
 }
 
 /// Represents an ingested production or test crash report.
@@ -98,7 +99,8 @@ class CrashReport {
       };
 
   factory CrashReport.fromMap(Map<String, dynamic> map) => CrashReport(
-        id: map['id'] as String? ?? 'crash_${DateTime.now().millisecondsSinceEpoch}',
+        id: map['id'] as String? ??
+            'crash_${DateTime.now().millisecondsSinceEpoch}',
         exceptionType: map['exceptionType'] as String? ?? 'UnknownException',
         exceptionMessage: map['exceptionMessage'] as String? ?? '',
         culpritFile: map['culpritFile'] as String? ?? '',

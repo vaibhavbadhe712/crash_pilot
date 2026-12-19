@@ -7,6 +7,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ---
 
+## [1.2.1] - 2026-12-19
+
+### Fixed
+- Formatted all Dart source, CLI, example, and test files with `dart format` for full pub.dev static analysis compliance (160/160 pub points).
+
+---
+
 ## [1.2.0] - 2026-12-17
 
 ### Added

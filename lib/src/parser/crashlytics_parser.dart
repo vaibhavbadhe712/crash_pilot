@@ -12,7 +12,8 @@ class CrashlyticsWebhookParser {
     } else if (payload is Map<String, dynamic>) {
       data = payload;
     } else {
-      throw ArgumentError('Expected JSON string or Map for Crashlytics payload');
+      throw ArgumentError(
+          'Expected JSON string or Map for Crashlytics payload');
     }
 
     final issue = (data['issue'] as Map<String, dynamic>?) ?? data;

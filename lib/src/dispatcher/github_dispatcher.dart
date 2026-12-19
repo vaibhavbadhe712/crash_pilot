@@ -194,7 +194,10 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
     final root = workspaceRoot ?? Directory.current.path;
 
     DispatchResult? prResult;
-    if (token != null && token.isNotEmpty && repo != null && repo.contains('/')) {
+    if (token != null &&
+        token.isNotEmpty &&
+        repo != null &&
+        repo.contains('/')) {
       final headBranch = 'crashpilot/fix-${crash.id}';
 
       // 1. Commit ONLY modified fix & test files to branch and push (no pubspec.lock noise)
@@ -287,7 +290,10 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
     final repo = config.githubRepo;
     final root = workspaceRoot ?? Directory.current.path;
 
-    if (token != null && token.isNotEmpty && repo != null && repo.contains('/')) {
+    if (token != null &&
+        token.isNotEmpty &&
+        repo != null &&
+        repo.contains('/')) {
       final url = Uri.parse('https://api.github.com/repos/$repo/issues');
       try {
         final response = await _client.post(
@@ -334,7 +340,8 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
   }
 
   /// Checks GitHub for an already-open PR or Issue matching [crash] to prevent duplicates.
-  Future<ExistingGitHubItem?> findExistingOpenDuplicate(CrashReport crash) async {
+  Future<ExistingGitHubItem?> findExistingOpenDuplicate(
+      CrashReport crash) async {
     final token = config.githubToken;
     final repo = config.githubRepo;
     if (token == null || token.isEmpty || repo == null || !repo.contains('/')) {
@@ -348,7 +355,8 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
     // 1. Check open Pull Requests
     try {
       final prRes = await _client.get(
-        Uri.parse('https://api.github.com/repos/$repo/pulls?state=open&per_page=30'),
+        Uri.parse(
+            'https://api.github.com/repos/$repo/pulls?state=open&per_page=30'),
         headers: {
           'Authorization': 'Bearer $token',
           'Accept': 'application/vnd.github.v3+json',
@@ -379,7 +387,8 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
     // 2. Check open Backend Issues
     try {
       final issueRes = await _client.get(
-        Uri.parse('https://api.github.com/repos/$repo/issues?state=open&per_page=30'),
+        Uri.parse(
+            'https://api.github.com/repos/$repo/issues?state=open&per_page=30'),
         headers: {
           'Authorization': 'Bearer $token',
           'Accept': 'application/vnd.github.v3+json',
@@ -439,7 +448,8 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
       var count = 0;
       for (final item in list) {
         if (item is! Map<String, dynamic>) continue;
-        final createdAt = DateTime.tryParse(item['created_at'] as String? ?? '');
+        final createdAt =
+            DateTime.tryParse(item['created_at'] as String? ?? '');
         if (createdAt == null || createdAt.isBefore(cutoff)) continue;
 
         final headRef = (item['head'] as Map?)?['ref'] as String? ?? '';
@@ -541,7 +551,8 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
           logs: ['Pull Request created successfully: $htmlUrl'],
         );
       } else {
-        stdout.writeln('GitHub PR API notice (${response.statusCode}): ${response.body}');
+        stdout.writeln(
+            'GitHub PR API notice (${response.statusCode}): ${response.body}');
       }
     } catch (e) {
       stdout.writeln('Error creating GitHub PR: $e');

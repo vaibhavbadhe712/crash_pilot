@@ -85,7 +85,8 @@ class RepoContextEngine {
       );
 
       // Prioritize data models, repositories, services, and state managers
-      importedPaths.sort((a, b) => _layerPriority(b).compareTo(_layerPriority(a)));
+      importedPaths
+          .sort((a, b) => _layerPriority(b).compareTo(_layerPriority(a)));
 
       for (final impPath in importedPaths) {
         if (related.length >= maxRelatedFiles) break;
@@ -100,7 +101,8 @@ class RepoContextEngine {
           RelatedFileContext(
             filePath: norm,
             relation: 'imported_dependency (from ${p.basename(sourcePath)})',
-            snippet: _truncate(impFile.readAsStringSync(), defaultMaxLinesPerFile),
+            snippet:
+                _truncate(impFile.readAsStringSync(), defaultMaxLinesPerFile),
           ),
         );
       }
@@ -153,13 +155,21 @@ class RepoContextEngine {
 
   static int _layerPriority(String path) {
     final lower = path.toLowerCase();
-    if (lower.contains('model') || lower.contains('entity') || lower.contains('dto')) {
+    if (lower.contains('model') ||
+        lower.contains('entity') ||
+        lower.contains('dto')) {
       return 40;
     }
-    if (lower.contains('repo') || lower.contains('service') || lower.contains('api') || lower.contains('client')) {
+    if (lower.contains('repo') ||
+        lower.contains('service') ||
+        lower.contains('api') ||
+        lower.contains('client')) {
       return 30;
     }
-    if (lower.contains('bloc') || lower.contains('cubit') || lower.contains('provider') || lower.contains('controller')) {
+    if (lower.contains('bloc') ||
+        lower.contains('cubit') ||
+        lower.contains('provider') ||
+        lower.contains('controller')) {
       return 20;
     }
     return 10;
@@ -172,7 +182,11 @@ class RepoContextEngine {
       for (final line in pubspec.readAsLinesSync()) {
         final trimmed = line.trim();
         if (trimmed.startsWith('name:')) {
-          return trimmed.substring(5).trim().replaceAll('"', '').replaceAll("'", '');
+          return trimmed
+              .substring(5)
+              .trim()
+              .replaceAll('"', '')
+              .replaceAll("'", '');
         }
       }
     } catch (_) {}

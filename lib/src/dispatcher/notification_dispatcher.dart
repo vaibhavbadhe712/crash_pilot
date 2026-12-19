@@ -36,10 +36,12 @@ class NotificationDispatcher {
         dispatchResult: dispatchResult,
         customStatusMessage: customStatusMessage,
       );
-      logs.add(ok ? '📣 Slack notification sent.' : '⚠️ Slack notification failed.');
+      logs.add(
+          ok ? '📣 Slack notification sent.' : '⚠️ Slack notification failed.');
     }
 
-    if (config.discordWebhookUrl != null && config.discordWebhookUrl!.isNotEmpty) {
+    if (config.discordWebhookUrl != null &&
+        config.discordWebhookUrl!.isNotEmpty) {
       final ok = await _sendDiscord(
         webhookUrl: config.discordWebhookUrl!,
         crash: crash,
@@ -47,7 +49,9 @@ class NotificationDispatcher {
         dispatchResult: dispatchResult,
         customStatusMessage: customStatusMessage,
       );
-      logs.add(ok ? '📣 Discord notification sent.' : '⚠️ Discord notification failed.');
+      logs.add(ok
+          ? '📣 Discord notification sent.'
+          : '⚠️ Discord notification failed.');
     }
 
     if (config.teamsWebhookUrl != null && config.teamsWebhookUrl!.isNotEmpty) {
@@ -58,7 +62,9 @@ class NotificationDispatcher {
         dispatchResult: dispatchResult,
         customStatusMessage: customStatusMessage,
       );
-      logs.add(ok ? '📣 Microsoft Teams notification sent.' : '⚠️ Microsoft Teams notification failed.');
+      logs.add(ok
+          ? '📣 Microsoft Teams notification sent.'
+          : '⚠️ Microsoft Teams notification failed.');
     }
 
     return logs;
@@ -80,12 +86,14 @@ class NotificationDispatcher {
       header,
       '*Exception:* `${crash.exceptionType}`',
       '*Location:* `${crash.culpritFile}:${crash.lineNumber}`',
-      if (triage != null) '*Triage Origin:* `${triage.origin.name.toUpperCase()}`',
+      if (triage != null)
+        '*Triage Origin:* `${triage.origin.name.toUpperCase()}`',
       if (triage?.suspectedEndpointOrField != null)
         '*Suspected Field/API:* `${triage!.suspectedEndpointOrField}`',
       if (dispatchResult?.prCreated == true && dispatchResult?.prUrl != null)
         '*Pull Request:* ${dispatchResult!.prUrl}',
-      if (dispatchResult?.issueCreated == true && dispatchResult?.issueUrl != null)
+      if (dispatchResult?.issueCreated == true &&
+          dispatchResult?.issueUrl != null)
         '*Backend Ticket:* ${dispatchResult!.issueUrl}',
       if (customStatusMessage != null) '*Status:* $customStatusMessage',
     ];
@@ -102,7 +110,11 @@ class NotificationDispatcher {
   }) async {
     final isBackend = triage?.isBackendIssue == true;
     final fields = <Map<String, dynamic>>[
-      {'name': 'Exception', 'value': '`${crash.exceptionType}`', 'inline': false},
+      {
+        'name': 'Exception',
+        'value': '`${crash.exceptionType}`',
+        'inline': false
+      },
       {
         'name': 'Location',
         'value': '`${crash.culpritFile}:${crash.lineNumber}`',
@@ -121,9 +133,18 @@ class NotificationDispatcher {
           'inline': false,
         },
       if (dispatchResult?.prCreated == true && dispatchResult?.prUrl != null)
-        {'name': 'Pull Request', 'value': dispatchResult!.prUrl!, 'inline': false},
-      if (dispatchResult?.issueCreated == true && dispatchResult?.issueUrl != null)
-        {'name': 'Backend Issue', 'value': dispatchResult!.issueUrl!, 'inline': false},
+        {
+          'name': 'Pull Request',
+          'value': dispatchResult!.prUrl!,
+          'inline': false
+        },
+      if (dispatchResult?.issueCreated == true &&
+          dispatchResult?.issueUrl != null)
+        {
+          'name': 'Backend Issue',
+          'value': dispatchResult!.issueUrl!,
+          'inline': false
+        },
       if (customStatusMessage != null)
         {'name': 'Status', 'value': customStatusMessage, 'inline': false},
     ];
@@ -154,14 +175,20 @@ class NotificationDispatcher {
     final facts = <Map<String, String>>[
       {'name': 'Exception', 'value': crash.exceptionType},
       {'name': 'Location', 'value': '${crash.culpritFile}:${crash.lineNumber}'},
-      if (triage != null) {'name': 'Origin', 'value': triage.origin.name.toUpperCase()},
+      if (triage != null)
+        {'name': 'Origin', 'value': triage.origin.name.toUpperCase()},
       if (triage?.suspectedEndpointOrField != null)
-        {'name': 'Suspected Field/API', 'value': triage!.suspectedEndpointOrField!},
+        {
+          'name': 'Suspected Field/API',
+          'value': triage!.suspectedEndpointOrField!
+        },
       if (dispatchResult?.prCreated == true && dispatchResult?.prUrl != null)
         {'name': 'Pull Request', 'value': dispatchResult!.prUrl!},
-      if (dispatchResult?.issueCreated == true && dispatchResult?.issueUrl != null)
+      if (dispatchResult?.issueCreated == true &&
+          dispatchResult?.issueUrl != null)
         {'name': 'Backend Ticket', 'value': dispatchResult!.issueUrl!},
-      if (customStatusMessage != null) {'name': 'Status', 'value': customStatusMessage},
+      if (customStatusMessage != null)
+        {'name': 'Status', 'value': customStatusMessage},
     ];
 
     final payload = {

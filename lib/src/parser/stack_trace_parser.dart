@@ -146,8 +146,10 @@ class StackTraceParser {
   /// Determines whether a frame URI belongs to application user code rather than SDK/framework.
   static bool _isUserCode(String uri) {
     if (uri.startsWith('dart:') || uri.contains('dart:')) return false;
-    if (uri.startsWith('package:flutter/') || uri.contains('package:flutter/')) return false;
-    if (uri.startsWith('package:flutter_test/') || uri.contains('package:flutter_test/')) return false;
+    if (uri.startsWith('package:flutter/') || uri.contains('package:flutter/'))
+      return false;
+    if (uri.startsWith('package:flutter_test/') ||
+        uri.contains('package:flutter_test/')) return false;
     if (uri.contains('/.pub-cache/')) return false;
     return true;
   }

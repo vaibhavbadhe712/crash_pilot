@@ -40,7 +40,8 @@ class SandboxVerifier {
 
     if (!analyzePassed) {
       stopwatch.stop();
-      final logs = 'Static Analysis Failed:\n${analyzeResult.stdout}\n${analyzeResult.stderr}';
+      final logs =
+          'Static Analysis Failed:\n${analyzeResult.stdout}\n${analyzeResult.stderr}';
       return VerificationResult(
         success: false,
         analyzePassed: false,
@@ -52,9 +53,8 @@ class SandboxVerifier {
     }
 
     // 2. Unit Testing
-    final testPath = patch.regressionTestPath.isNotEmpty
-        ? patch.regressionTestPath
-        : null;
+    final testPath =
+        patch.regressionTestPath.isNotEmpty ? patch.regressionTestPath : null;
 
     final testResult = await _runTest(isFlutter, testPath);
     bool testPassed = testResult.exitCode == 0;

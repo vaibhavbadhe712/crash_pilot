@@ -100,7 +100,8 @@ void main() {
       expect(rejection, contains('SilentFallbackGuard Rejected'));
     });
 
-    test('rejects trivial returnsNormally test without value/error assertion', () {
+    test('rejects trivial returnsNormally test without value/error assertion',
+        () {
       const trivialTestPatch = PatchResult(
         explanation: 'Throws ArgumentError on null weight',
         culpritFile: 'lib/domain/nutrition_calculator.dart',
@@ -128,7 +129,8 @@ void main() {
       expect(rejection, contains('BehavioralAssertionGuard Rejected'));
     });
 
-    test('accepts root-cause validation fix with real domain value assertions', () {
+    test('accepts root-cause validation fix with real domain value assertions',
+        () {
       const goodPatch = PatchResult(
         explanation: 'Validates weightKg and preserves exact calculation',
         culpritFile: 'lib/domain/nutrition_calculator.dart',

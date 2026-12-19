@@ -19,7 +19,8 @@ Null check operator used on a null value
 
   print('1. Parsed Crash Report:');
   print('   - Type:    ${crash.exceptionType}');
-  print('   - Culprit: ${crash.culpritFile}:${crash.lineNumber} in ${crash.culpritMember}');
+  print(
+      '   - Culprit: ${crash.culpritFile}:${crash.lineNumber} in ${crash.culpritMember}');
 
   // 3. Extract AST context from Dart source
   const sampleDartCode = '''

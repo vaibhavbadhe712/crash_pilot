@@ -86,7 +86,8 @@ type 'Null' is not a subtype of type 'String' in type cast
         workspaceRoot: tempDir.path,
       );
 
-      final relatedPaths = enriched.relatedFiles.map((f) => f.filePath).toList();
+      final relatedPaths =
+          enriched.relatedFiles.map((f) => f.filePath).toList();
       expect(relatedPaths, contains('lib/repositories/user_repository.dart'));
       expect(relatedPaths, contains('lib/ui/profile_screen.dart'));
     });
@@ -180,7 +181,8 @@ class _ChatScreenState {
         capturedBody = jsonDecode(request.body) as Map<String, dynamic>;
         return http.Response(
           jsonEncode({
-            'html_url': 'https://github.com/vaibhavbadhe712/crash_pilot_demo/issues/1',
+            'html_url':
+                'https://github.com/vaibhavbadhe712/crash_pilot_demo/issues/1',
             'number': 1,
           }),
           201,
@@ -237,7 +239,8 @@ class _ChatScreenState {
       expect(result.issueNumber, equals(1));
       expect(
         capturedUri,
-        equals('https://api.github.com/repos/vaibhavbadhe712/crash_pilot_demo/issues'),
+        equals(
+            'https://api.github.com/repos/vaibhavbadhe712/crash_pilot_demo/issues'),
       );
       expect(capturedBody?['title'], startsWith('[Backend Bug]'));
       expect(capturedBody?['labels'], contains('backend-issue'));

@@ -54,13 +54,14 @@ class IssueClassifier {
             combinedTraceText.contains("type 'null' is not a subtype") ||
             combinedTraceText.contains('is not a subtype of type');
 
-    final isParsingContext =
-        crash.culpritMember.toLowerCase().contains('fromjson') ||
-            crash.culpritMember.toLowerCase().contains('frommap') ||
-            astContext.enclosingMethod?.toLowerCase() == 'fromjson' ||
-            astContext.enclosingMethod?.toLowerCase() == 'frommap' ||
-            RegExp(r"""(json|map|data|body|payload)\s*\[\s*['"][^'"]+['"]\s*\]""")
-                .hasMatch(astContext.methodSource);
+    final isParsingContext = crash.culpritMember
+            .toLowerCase()
+            .contains('fromjson') ||
+        crash.culpritMember.toLowerCase().contains('frommap') ||
+        astContext.enclosingMethod?.toLowerCase() == 'fromjson' ||
+        astContext.enclosingMethod?.toLowerCase() == 'frommap' ||
+        RegExp(r"""(json|map|data|body|payload)\s*\[\s*['"][^'"]+['"]\s*\]""")
+            .hasMatch(astContext.methodSource);
 
     if (isNullOrTypeError && isParsingContext) {
       backendScore += 0.6;
@@ -120,7 +121,8 @@ class IssueClassifier {
       return heuristic;
     }
 
-    if (aiOrigin == IssueOrigin.backend && heuristic.origin != IssueOrigin.backend) {
+    if (aiOrigin == IssueOrigin.backend &&
+        heuristic.origin != IssueOrigin.backend) {
       return TriageClassification(
         origin: IssueOrigin.backend,
         confidence: 0.85,
@@ -164,8 +166,8 @@ class IssueClassifier {
       parts.add("field '${fieldMatch.group(1)}'");
     }
 
-    final endpointMatch =
-        RegExp(r"""(?:https?://[^\s'"]+|/api/[^\s'"]+)""").firstMatch('$code\n$trace');
+    final endpointMatch = RegExp(r"""(?:https?://[^\s'"]+|/api/[^\s'"]+)""")
+        .firstMatch('$code\n$trace');
     if (endpointMatch != null) {
       parts.add('endpoint ${endpointMatch.group(0)}');
     }

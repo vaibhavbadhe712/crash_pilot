@@ -37,7 +37,8 @@ class ShorebirdDispatcher {
     }
 
     if (!hasShorebirdConfig(workspaceRoot)) {
-      logs.add('shorebird.yaml not found in workspace root. Skipping OTA hot-patch.');
+      logs.add(
+          'shorebird.yaml not found in workspace root. Skipping OTA hot-patch.');
       return DispatchResult(
         shorebirdPatched: false,
         logs: logs,

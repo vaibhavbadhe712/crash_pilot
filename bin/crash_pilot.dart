@@ -12,10 +12,19 @@ void main(List<String> arguments) async {
   // Flags for 'heal'
   parser.commands['heal']!
     ..addOption('trace', abbr: 't', help: 'Path to raw stack trace text file')
-    ..addOption('json', abbr: 'j', help: 'Path to Sentry or Crashlytics JSON webhook payload')
-    ..addOption('source', abbr: 's', help: 'Ingestion source (sentry, crashlytics, manual)', defaultsTo: 'manual')
-    ..addOption('symbols', help: 'Path to .symbols file or directory for obfuscated release traces')
-    ..addFlag('dry-run', abbr: 'd', help: 'Run using simulated mock AI without API keys', defaultsTo: false);
+    ..addOption('json',
+        abbr: 'j', help: 'Path to Sentry or Crashlytics JSON webhook payload')
+    ..addOption('source',
+        abbr: 's',
+        help: 'Ingestion source (sentry, crashlytics, manual)',
+        defaultsTo: 'manual')
+    ..addOption('symbols',
+        help:
+            'Path to .symbols file or directory for obfuscated release traces')
+    ..addFlag('dry-run',
+        abbr: 'd',
+        help: 'Run using simulated mock AI without API keys',
+        defaultsTo: false);
 
   // Flags for 'analyze-trace'
   parser.commands['analyze-trace']!
@@ -91,7 +100,8 @@ void _handleInit() {
     return;
   }
   file.writeAsStringSync(CrashPilotConfig.sampleYaml());
-  stdout.writeln('✅ Created crashpilot.yaml successfully! Configure your provider and tokens.');
+  stdout.writeln(
+      '✅ Created crashpilot.yaml successfully! Configure your provider and tokens.');
 }
 
 Future<void> _handleSimulate() async {
@@ -114,7 +124,8 @@ Null check operator used on a null value
 
   stdout.writeln('1. Parsed Crash:');
   stdout.writeln('   - Type: ${crash.exceptionType}');
-  stdout.writeln('   - Culprit: ${crash.culpritFile}:${crash.lineNumber} in ${crash.culpritMember}');
+  stdout.writeln(
+      '   - Culprit: ${crash.culpritFile}:${crash.lineNumber} in ${crash.culpritMember}');
 
   const sampleDartCode = '''
 class CartCubit {
@@ -223,7 +234,8 @@ Future<void> _handleHeal(ArgResults command) async {
   } else if (tracePath != null && File(tracePath).existsSync()) {
     rawTrace = File(tracePath).readAsStringSync();
     if (symbolsPath != null && symbolsPath.isNotEmpty) {
-      stdout.writeln('🔎 [Symbolizer] De-obfuscating trace with $symbolsPath...');
+      stdout
+          .writeln('🔎 [Symbolizer] De-obfuscating trace with $symbolsPath...');
       final sym = await TraceSymbolizer.symbolize(
         rawTrace: rawTrace,
         symbolsPath: symbolsPath,

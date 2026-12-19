@@ -56,8 +56,8 @@ void main() {
       originalSnippet: original,
       replacementSnippet: replacement,
       regressionTestCode: testCode,
-      regressionTestPath: astContext.associatedTestFile ??
-          'test/generated_crash_test.dart',
+      regressionTestPath:
+          astContext.associatedTestFile ?? 'test/generated_crash_test.dart',
       turnNumber: 1,
     );
   }

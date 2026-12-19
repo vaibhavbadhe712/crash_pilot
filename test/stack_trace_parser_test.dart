@@ -3,7 +3,8 @@ import 'package:test/test.dart';
 
 void main() {
   group('StackTraceParser Tests', () {
-    test('Correctly parses standard Flutter stack trace and identifies culprit', () {
+    test('Correctly parses standard Flutter stack trace and identifies culprit',
+        () {
       const trace = '''
 Null check operator used on a null value
 #0      CartCubit.addItem (package:my_app/features/cart/cart_cubit.dart:142:15)
@@ -14,7 +15,8 @@ Null check operator used on a null value
 
       final report = StackTraceParser.parse(rawException: trace);
 
-      expect(report.exceptionType, equals('Null check operator used on a null value'));
+      expect(report.exceptionType,
+          equals('Null check operator used on a null value'));
       expect(report.culpritFile, equals('lib/features/cart/cart_cubit.dart'));
       expect(report.lineNumber, equals(142));
       expect(report.columnNumber, equals(15));
@@ -71,7 +73,8 @@ Null check operator used on a null value
         'issue': {
           'id': 'crashlytics_issue_999',
           'title': 'StateError: Bad state: No element',
-          'subtitle': 'package:my_app/list_provider.dart line 30 col 5 in Provider.first',
+          'subtitle':
+              'package:my_app/list_provider.dart line 30 col 5 in Provider.first',
           'appVersion': '2.1.0'
         }
       };

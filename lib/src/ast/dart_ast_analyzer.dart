@@ -16,7 +16,8 @@ class DartAstAnalyzer {
     String? workspaceRoot,
   }) {
     final root = workspaceRoot ?? Directory.current.path;
-    final file = File(p.isAbsolute(filePath) ? filePath : p.join(root, filePath));
+    final file =
+        File(p.isAbsolute(filePath) ? filePath : p.join(root, filePath));
 
     if (!file.existsSync()) {
       return AstContext(
@@ -65,9 +66,8 @@ class DartAstAnalyzer {
 
     // Extract target line source
     final lines = source.split('\n');
-    final targetLineSource = (safeLine - 1 < lines.length)
-        ? lines[safeLine - 1].trim()
-        : '';
+    final targetLineSource =
+        (safeLine - 1 < lines.length) ? lines[safeLine - 1].trim() : '';
 
     // Surrounding context (± 5 lines)
     final startIdx = (safeLine - 6).clamp(0, lines.length);

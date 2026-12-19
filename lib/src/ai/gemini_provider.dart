@@ -175,9 +175,8 @@ class GeminiProvider implements AiProvider {
     final apiVersions = ['v1beta', 'v1'];
 
     for (final candidate in candidateModels) {
-      final cleanCandidate = candidate.startsWith('models/')
-          ? candidate.substring(7)
-          : candidate;
+      final cleanCandidate =
+          candidate.startsWith('models/') ? candidate.substring(7) : candidate;
 
       for (final version in apiVersions) {
         final url = Uri.parse(
@@ -216,7 +215,8 @@ class GeminiProvider implements AiProvider {
               continue;
             }
 
-            final content = candidates.first['content'] as Map<String, dynamic>?;
+            final content =
+                candidates.first['content'] as Map<String, dynamic>?;
             final parts = content?['parts'] as List?;
             final text = parts?.first?['text'] as String?;
 
@@ -238,7 +238,8 @@ class GeminiProvider implements AiProvider {
           );
           continue;
         } catch (e) {
-          lastException = e is HttpException ? e : HttpException(e.toString(), uri: url);
+          lastException =
+              e is HttpException ? e : HttpException(e.toString(), uri: url);
           continue;
         }
       }
@@ -266,10 +267,13 @@ class GeminiProvider implements AiProvider {
     String replacement;
     if (original.contains('!')) {
       replacement = original.replaceAll('!', ' ?? null');
-    } else if (original.contains('.animateTo(') || original.contains('scrollController')) {
-      replacement = 'if (scrollController.hasClients && scrollController.position.hasContentDimensions) {\n      $original\n    }';
+    } else if (original.contains('.animateTo(') ||
+        original.contains('scrollController')) {
+      replacement =
+          'if (scrollController.hasClients && scrollController.position.hasContentDimensions) {\n      $original\n    }';
     } else {
-      replacement = 'try {\n      $original\n    } catch (e) {\n      // Guarded by CrashPilot fallback\n    }';
+      replacement =
+          'try {\n      $original\n    } catch (e) {\n      // Guarded by CrashPilot fallback\n    }';
     }
 
     final isFlutter = astContext.filePath.contains('package:flutter') ||
@@ -291,12 +295,14 @@ void main() {
 ''';
 
     return PatchResult(
-      explanation: 'Autonomous AST defensive guard (Gemini fallback mode): protected ${crash.culpritMember} from ${crash.exceptionType}. Reason: $reason',
+      explanation:
+          'Autonomous AST defensive guard (Gemini fallback mode): protected ${crash.culpritMember} from ${crash.exceptionType}. Reason: $reason',
       culpritFile: crash.culpritFile,
       originalSnippet: original,
       replacementSnippet: replacement,
       regressionTestCode: testCode,
-      regressionTestPath: astContext.associatedTestFile ?? 'test/crashpilot_regression_test.dart',
+      regressionTestPath: astContext.associatedTestFile ??
+          'test/crashpilot_regression_test.dart',
       turnNumber: turn,
       isRefinement: isRefinement,
     );

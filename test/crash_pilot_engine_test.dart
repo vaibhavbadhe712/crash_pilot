@@ -46,7 +46,8 @@ class Counter {
       }
     });
 
-    test('Autonomous healing loop succeeds and writes diagnostic PR report', () async {
+    test('Autonomous healing loop succeeds and writes diagnostic PR report',
+        () async {
       final config = CrashPilotConfig(
         aiProvider: 'mock',
         dryRun: true,
