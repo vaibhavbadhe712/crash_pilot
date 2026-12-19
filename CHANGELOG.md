@@ -7,6 +7,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ---
 
+## [1.2.2] - 2026-12-19
+
+### Fixed
+- Resolved `curly_braces_in_flow_control_structures` static analysis lints in `stack_trace_parser.dart` for 160/160 pub points.
+
+---
+
 ## [1.2.1] - 2026-12-19
 
 ### Fixed
