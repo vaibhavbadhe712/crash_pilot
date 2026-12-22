@@ -42,6 +42,7 @@ class HighRiskPathGuard {
     'migration',
     'schema_upgrade',
     'onupgrade',
+    'ondowngrade',
     'db_upgrade',
     'database_helper',
     'drift_migration',
@@ -49,8 +50,9 @@ class HighRiskPathGuard {
     'hive_box',
   ];
 
-  /// Inspects [crash] and [astContext] for custom [protectedPaths] or built-in
-  /// high-risk categories (Auth/Permissions, Offline Sync, Local DB Migrations).
+  /// Inspects [crash] (including its full call-stack frames) and [astContext]
+  /// for custom [protectedPaths] or built-in high-risk categories
+  /// (Auth/Permissions, Offline Sync, Local DB Migrations).
   static HighRiskMatch? inspect({
     required CrashReport crash,
     required AstContext astContext,
@@ -62,18 +64,28 @@ class HighRiskPathGuard {
     final memberLower =
         '${astContext.enclosingClass ?? ''} ${astContext.enclosingMethod ?? crash.culpritMember}'
             .toLowerCase();
-    final searchTarget = '$normalizedFile $memberLower';
+    final framePaths = crash.stackFrames
+        .map((f) => f.filePath.replaceAll('\\', '/').toLowerCase())
+        .where((p) => p.isNotEmpty)
+        .toList();
+    final frameTargets = crash.stackFrames
+        .map((f) => '${f.filePath.replaceAll('\\', '/')} ${f.member}')
+        .join(' ')
+        .toLowerCase();
+    final searchTarget = '$normalizedFile $memberLower $frameTargets';
 
     // 1. User-configured protected_paths always take highest precedence
     for (final rawPattern in protectedPaths) {
       final clean = rawPattern.trim().toLowerCase().replaceAll('\\', '/');
       if (clean.isEmpty) continue;
-      if (_matchesGlobOrSubstring(normalizedFile, clean)) {
+      final matched = _matchesGlobOrSubstring(normalizedFile, clean) ||
+          framePaths.any((fp) => _matchesGlobOrSubstring(fp, clean));
+      if (matched) {
         return HighRiskMatch(
           category: 'Protected Path',
           matchedPattern: rawPattern,
           reason:
-              'File "${crash.culpritFile}" matches configured protected_paths ("$rawPattern"). '
+              'File "${crash.culpritFile}" (or its call stack) matches configured protected_paths ("$rawPattern"). '
               'Automated patching is disabled; routed for human trace.',
         );
       }

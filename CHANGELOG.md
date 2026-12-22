@@ -7,6 +7,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ---
 
+## [1.3.0] - 2026-12-22
+
+### Added
+- **High-Risk Path Guard (`HighRiskPathGuard` & `protected_paths`)**: Automatically skips AI patching (zero AI tokens) and opens a `[High-Risk Trace]` advisory GitHub Issue (with `high-risk`, `human-review-required`, `crashpilot` labels) when crashes occur in Security/Permissions, Offline Sync/Conflict Resolution, Local DB Migrations (`onUpgrade`, `onDowngrade`, etc.), or user-configured `protected_paths`.
+- **Full Call-Stack Frame Inspection**: `HighRiskPathGuard` inspects both file paths and AST symbol names across all `stackFrames` so `sqflite` `onUpgrade` helpers are caught without blocking everyday queries in the same database helper file.
+- **Fail-Closed Security Guard (`FailClosedGuard` in `DomainLogicGuard`)**: Rejects AI patches that introduce `?? true` fail-open boolean fallbacks or swallow exceptions in empty `catch` blocks.
+
+---
+
 ## [1.2.2] - 2026-12-19
 
 ### Fixed

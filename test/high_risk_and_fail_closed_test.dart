@@ -262,5 +262,95 @@ class PermissionGuard {
       expect(postedBody?['title'], startsWith('[High-Risk Trace]'));
       expect(postedBody?['labels'], contains('high-risk'));
     });
+
+    test(
+        'detects onUpgrade in call stack even when helper method has generic name',
+        () {
+      const crash = _TestCrashFactory.create;
+      final report = crash(
+        file: 'lib/core/db/app_db.dart',
+        member: 'AppDb._alterUserTable',
+        frames: const [
+          StackFrame(
+            frameNumber: 0,
+            member: 'AppDb._alterUserTable',
+            uri: 'package:demo/core/db/app_db.dart',
+            filePath: 'lib/core/db/app_db.dart',
+            lineNumber: 48,
+            columnNumber: 12,
+            isUserCode: true,
+          ),
+          StackFrame(
+            frameNumber: 1,
+            member: 'AppDb.onUpgrade',
+            uri: 'package:demo/core/db/app_db.dart',
+            filePath: 'lib/core/db/app_db.dart',
+            lineNumber: 32,
+            columnNumber: 5,
+            isUserCode: true,
+          ),
+        ],
+      );
+      const ast = AstContext(
+        filePath: 'lib/core/db/app_db.dart',
+        targetLine: 48,
+        targetColumn: 12,
+        targetLineSource: 'db.execute(sql!);',
+        nodeType: 'PostfixExpression',
+        enclosingClass: 'AppDb',
+        enclosingMethod: '_alterUserTable',
+        methodSource: 'void _alterUserTable(Database db) {}',
+        methodStartLine: 45,
+        methodEndLine: 52,
+      );
+
+      final match = HighRiskPathGuard.inspect(crash: report, astContext: ast);
+      expect(match, isNotNull);
+      expect(match!.category, equals('Local Data Migration'));
+      expect(match.matchedPattern, equals('onupgrade'));
+
+      // Everyday query in the same app_db.dart file should NOT be blocked
+      final queryReport = crash(
+        file: 'lib/core/db/app_db.dart',
+        member: 'AppDb.getOrders',
+      );
+      const queryAst = AstContext(
+        filePath: 'lib/core/db/app_db.dart',
+        targetLine: 15,
+        targetColumn: 10,
+        targetLineSource: 'return rows!;',
+        nodeType: 'PostfixExpression',
+        enclosingClass: 'AppDb',
+        enclosingMethod: 'getOrders',
+        methodSource: 'Future<List<Order>> getOrders() async => [];',
+        methodStartLine: 12,
+        methodEndLine: 18,
+      );
+      expect(
+        HighRiskPathGuard.inspect(crash: queryReport, astContext: queryAst),
+        isNull,
+      );
+    });
   });
+}
+
+class _TestCrashFactory {
+  static CrashReport create({
+    required String file,
+    required String member,
+    List<StackFrame> frames = const [],
+  }) {
+    return CrashReport(
+      id: 'cp_test',
+      exceptionType: 'StateError',
+      exceptionMessage: 'Bad state',
+      culpritFile: file,
+      lineNumber: 10,
+      columnNumber: 5,
+      culpritMember: member,
+      stackFrames: frames,
+      rawStackTrace: '',
+      timestamp: DateTime(2026, 12, 22),
+    );
+  }
 }
