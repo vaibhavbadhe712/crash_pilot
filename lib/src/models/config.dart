@@ -25,6 +25,8 @@ class CrashPilotConfig {
   final String? discordWebhookUrl;
   final String? teamsWebhookUrl;
   final String? symbolsPath;
+  final List<String> protectedPaths;
+  final bool enableHighRiskGuard;
 
   const CrashPilotConfig({
     this.aiProvider = 'gemini',
@@ -47,6 +49,8 @@ class CrashPilotConfig {
     this.discordWebhookUrl,
     this.teamsWebhookUrl,
     this.symbolsPath,
+    this.protectedPaths = const [],
+    this.enableHighRiskGuard = true,
   });
 
   /// Loads configuration from `crashpilot.yaml` if it exists, overlaid with environment variables.
@@ -114,7 +118,36 @@ class CrashPilotConfig {
       teamsWebhookUrl:
           (yamlMap['teams_webhook_url'] as String?) ?? env['TEAMS_WEBHOOK_URL'],
       symbolsPath: (yamlMap['symbols_path'] as String?) ?? env['SYMBOLS_PATH'],
+      protectedPaths: _parseStringList(
+        yamlMap['protected_paths'],
+        env['PROTECTED_PATHS'],
+      ),
+      enableHighRiskGuard: (yamlMap['high_risk_guard'] as bool?) ??
+          (env['HIGH_RISK_GUARD'] != 'false'),
     );
+  }
+
+  static List<String> _parseStringList(dynamic yamlValue, String? envValue) {
+    if (yamlValue is YamlList) {
+      return yamlValue
+          .map((e) => e.toString().trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
+    if (yamlValue is List) {
+      return yamlValue
+          .map((e) => e.toString().trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
+    if (envValue != null && envValue.trim().isNotEmpty) {
+      return envValue
+          .split(',')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+    }
+    return const [];
   }
 
   /// Generates sample default YAML configuration content.

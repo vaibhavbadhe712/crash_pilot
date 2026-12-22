@@ -69,19 +69,39 @@ class DomainLogicGuard {
     return hasNumericOrBoolReturn || hasDomainKeyword;
   }
 
-  /// Validates [patch] and its regression test when [isPureDomainLogic] is true.
-  /// Returns `null` if valid, or a descriptive rejection message for the reflection loop.
+  /// Validates [patch] and its regression test:
+  /// 1. Always enforces Fail-Closed security rules (rejects `?? true` and empty `catch` blocks).
+  /// 2. When [isPureDomainLogic] is true, rejects silent dummy fallbacks (`?? 0`, `return 0;`)
+  ///    and enforces behavioral value assertions in generated tests.
   static String? validatePatchAndTest({
     required CrashReport crash,
     required AstContext astContext,
     required PatchResult patch,
   }) {
+    final original = patch.originalSnippet;
+    final replacement = patch.replacementSnippet;
+
+    // 0a. Fail-Closed Security Check: never fail-open with `?? true`
+    final failOpenPattern = RegExp(r'\?\?\s*true\b');
+    if (failOpenPattern.hasMatch(replacement) &&
+        !failOpenPattern.hasMatch(original)) {
+      return 'FailClosedGuard Rejected: Never fail-open with `?? true`. '
+          'A null permission, auth, or safety check must fail closed or throw.';
+    }
+
+    // 0b. Fail-Closed Security Check: never swallow exceptions in an empty catch block
+    final emptyCatchPattern = RegExp(
+      r'catch\s*\([^)]*\)\s*\{\s*(?://[^\n]*\s*)*\}',
+    );
+    if (emptyCatchPattern.hasMatch(replacement) &&
+        !emptyCatchPattern.hasMatch(original)) {
+      return 'FailClosedGuard Rejected: Never swallow exceptions in an empty `catch` block. '
+          'Rethrow, handle explicitly, or log/surface a typed error.';
+    }
+
     if (!isPureDomainLogic(crash: crash, astContext: astContext)) {
       return null;
     }
-
-    final original = patch.originalSnippet;
-    final replacement = patch.replacementSnippet;
 
     // 1. Reject newly introduced silent dummy fallbacks (`?? 0`, `?? 0.0`, `return 0;`)
     final silentFallbackPattern = RegExp(

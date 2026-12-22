@@ -26,6 +26,7 @@ export 'src/parser/stack_trace_parser.dart';
 export 'src/parser/trace_symbolizer.dart';
 export 'src/triage/issue_classifier.dart';
 export 'src/verifier/domain_logic_guard.dart';
+export 'src/verifier/high_risk_path_guard.dart';
 export 'src/verifier/patch_applier.dart';
 export 'src/verifier/reflection_loop.dart';
 export 'src/verifier/sandbox_verifier.dart';

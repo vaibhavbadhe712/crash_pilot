@@ -12,6 +12,7 @@ import '../models/crash_report.dart';
 import '../models/issue_triage.dart';
 import '../models/patch_result.dart';
 import '../triage/issue_classifier.dart';
+import '../verifier/high_risk_path_guard.dart';
 import '../verifier/patch_applier.dart';
 import '../verifier/reflection_loop.dart';
 import '../verifier/sandbox_verifier.dart';
@@ -146,6 +147,46 @@ class CrashPilotEngine {
         skippedReason: 'duplicate',
         summary:
             'Skipped duplicate crash: Open $kind #${existing.number} already exists.',
+        logs: logs,
+      );
+    }
+
+    // Step 1c-2: High-Risk / Protected Path Guard (Fail-Closed Advisory Issue-Only Mode)
+    final highRiskMatch = HighRiskPathGuard.inspect(
+      crash: crash,
+      astContext: astContext,
+      protectedPaths: config.protectedPaths,
+      enableDefaultGuard: config.enableHighRiskGuard,
+    );
+    if (highRiskMatch != null) {
+      log('🔒 [High-Risk Guard] ${highRiskMatch.category} detected (${highRiskMatch.matchedPattern}). Skipping auto-patch; opening advisory GitHub Issue for human trace.');
+      final advisoryDispatch = await _githubDispatcher.createAdvisoryIssue(
+        crash: crash,
+        astContext: astContext,
+        highRisk: highRiskMatch,
+        workspaceRoot: rootPath,
+      );
+      if (_notificationDispatcher.hasAnyWebhook) {
+        final notifyLogs = await _notificationDispatcher.notifyAll(
+          crash: crash,
+          triage: heuristicTriage,
+          dispatchResult: advisoryDispatch,
+          customStatusMessage:
+              'High-risk ${highRiskMatch.category} path: auto-patch skipped, human review required.',
+        );
+        for (final nl in notifyLogs) {
+          log(nl);
+        }
+      }
+      return CrashPilotResult(
+        success: true,
+        crash: crash,
+        astContext: astContext,
+        triage: heuristicTriage,
+        githubDispatch: advisoryDispatch,
+        skippedReason: 'high_risk_protected_path',
+        summary:
+            'High-risk ${highRiskMatch.category} crash routed to advisory GitHub Issue without modifying code.',
         logs: logs,
       );
     }

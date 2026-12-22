@@ -267,6 +267,9 @@ Future<void> _handleHeal(ArgResults command) async {
           slackWebhookUrl: config.slackWebhookUrl,
           discordWebhookUrl: config.discordWebhookUrl,
           teamsWebhookUrl: config.teamsWebhookUrl,
+          symbolsPath: config.symbolsPath,
+          protectedPaths: config.protectedPaths,
+          enableHighRiskGuard: config.enableHighRiskGuard,
         )
       : config;
 

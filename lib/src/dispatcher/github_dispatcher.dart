@@ -8,6 +8,7 @@ import '../models/config.dart';
 import '../models/crash_report.dart';
 import '../models/issue_triage.dart';
 import '../models/patch_result.dart';
+import '../verifier/high_risk_path_guard.dart';
 import '../verifier/verification_result.dart';
 import 'dispatch_result.dart';
 
@@ -339,6 +340,120 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
     );
   }
 
+  /// Formats a human-trace-first advisory GitHub Issue for high-risk paths
+  /// (Security/Permissions, Offline Sync, Local DB Migrations, or `protected_paths`).
+  static String formatAdvisoryIssueBody({
+    required CrashReport crash,
+    required AstContext astContext,
+    required HighRiskMatch highRisk,
+  }) {
+    final callChain = [
+      '`${crash.culpritFile}:${crash.lineNumber}` (${astContext.enclosingClass ?? ''}.${astContext.enclosingMethod ?? crash.culpritMember})',
+      ...astContext.relatedFiles.map(
+        (f) => '`${f.filePath}` (${f.relation})',
+      ),
+    ].join('\n- ');
+
+    return '''
+## 🔒 [High-Risk Trace] Human Review Required — Auto-Patch Skipped
+
+> **Guard Category:** `${highRisk.category}` (`${highRisk.matchedPattern}`)  
+> **Crash ID:** `${crash.id}` | **Source:** `${crash.source.toUpperCase()}`
+
+---
+
+### 🛡️ Why CrashPilot Did Not Auto-Patch
+${highRisk.reason}
+
+- **Exception:** `${crash.exceptionType}`
+- **Message:** `${crash.exceptionMessage}`
+- **Culprit Location:** `${crash.culpritFile}:${crash.lineNumber}:${crash.columnNumber}`
+
+---
+
+### 🌐 Full-Repo Call-Chain Trace
+- $callChain
+
+### 🔍 Crash Site Source Context
+```dart
+${astContext.surroundingLines.join('\n')}
+```
+
+---
+*Generated automatically by [CrashPilot](https://github.com/vaibhavbadhe712/crash_pilot) — Fail-Closed High-Risk Path Guard.*
+<!-- crashpilot-fp:${computeFingerprint(crash)} -->
+''';
+  }
+
+  /// Creates an advisory GitHub Issue for a high-risk/protected path crash
+  /// without modifying any repository source code.
+  Future<DispatchResult> createAdvisoryIssue({
+    required CrashReport crash,
+    required AstContext astContext,
+    required HighRiskMatch highRisk,
+    String? workspaceRoot,
+  }) async {
+    final issueBody = formatAdvisoryIssueBody(
+      crash: crash,
+      astContext: astContext,
+      highRisk: highRisk,
+    );
+    final issueTitle =
+        '[High-Risk Trace] ${highRisk.category}: ${crash.exceptionType} in ${p.basename(crash.culpritFile)}';
+
+    final token = config.githubToken;
+    final repo = config.githubRepo;
+    final root = workspaceRoot ?? Directory.current.path;
+
+    if (token != null &&
+        token.isNotEmpty &&
+        repo != null &&
+        repo.contains('/')) {
+      final url = Uri.parse('https://api.github.com/repos/$repo/issues');
+      try {
+        final response = await _client.post(
+          url,
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Accept': 'application/vnd.github.v3+json',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'title': issueTitle,
+            'body': issueBody,
+            'labels': ['high-risk', 'human-review-required', 'crashpilot'],
+          }),
+        );
+
+        if (response.statusCode == 201) {
+          final data = jsonDecode(response.body) as Map<String, dynamic>;
+          final htmlUrl = data['html_url'] as String?;
+          final number = data['number'] as int?;
+          stdout.writeln('🔒 [GitHub Issue] Advisory trace created: $htmlUrl');
+          return DispatchResult(
+            issueCreated: true,
+            issueUrl: htmlUrl,
+            issueNumber: number,
+            logs: ['High-Risk Advisory GitHub Issue created: $htmlUrl'],
+          );
+        } else {
+          stdout.writeln(
+              'GitHub Advisory Issue API notice (${response.statusCode}): ${response.body}');
+        }
+      } catch (e) {
+        stdout.writeln('Error creating Advisory GitHub Issue: $e');
+      }
+    }
+
+    final issueFile = File(p.join(root, 'CRASHPILOT_ADVISORY_ISSUE.md'));
+    issueFile.writeAsStringSync(issueBody);
+    return DispatchResult(
+      issueCreated: false,
+      issueUrl: issueFile.path,
+      logs: ['High-risk advisory report written locally to: ${issueFile.path}'],
+    );
+  }
+
   /// Checks GitHub for an already-open PR or Issue matching [crash] to prevent duplicates.
   Future<ExistingGitHubItem?> findExistingOpenDuplicate(
       CrashReport crash) async {
@@ -402,7 +517,8 @@ ${defensivePrUrl != null ? 'A minimal defensive fallback PR was opened in the Fl
           final body = item['body'] as String? ?? '';
           final title = item['title'] as String? ?? '';
           if (body.contains(fpMarker) ||
-              (title.startsWith('[Backend Bug]') &&
+              ((title.startsWith('[Backend Bug]') ||
+                      title.startsWith('[High-Risk Trace]')) &&
                   title.contains(crash.exceptionType) &&
                   (body.contains(crash.culpritFile) ||
                       title.contains(baseFile)))) {
